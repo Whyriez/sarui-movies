@@ -13,7 +13,6 @@ import {
   type LicenseData,
 } from '@/lib/license';
 import { LicenseModal } from './ui/LicenseModal';
-import { WatchHistoryModal } from './ui/WatchHistoryModal';
 
 const movieLinks = [
   { label: 'Trending', href: '/trending' },
@@ -59,7 +58,6 @@ function NavbarContent() {
   const [license, setLicense] = useState<LicenseData | null>(null);
   const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
   const [showLicenseModal, setShowLicenseModal] = useState(false);
-  const [showHistoryModal, setShowHistoryModal] = useState(false);
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
@@ -195,6 +193,7 @@ function NavbarContent() {
             {renderDropdown('movies', 'Movies', movieLinks)}
             {renderDropdown('series', 'TV Series', seriesLinks)}
             <Link href="/anime" className={linkClass(pathname === '/anime')}>Anime</Link>
+            <Link href="/history" className={linkClass(pathname === '/history')}>History</Link>
           </nav>
           <div className="ml-auto flex min-w-0 items-center gap-2 sm:gap-3">
             <form onSubmit={submitSearch} role="search" className="relative hidden md:block">
@@ -218,18 +217,19 @@ function NavbarContent() {
               <Search size={19} strokeWidth={1.7} />
             </button>
             <ThemeToggle />
-            {hydrated && (
-              <button
-                type="button"
-                onClick={() => setShowHistoryModal(true)}
-                aria-label="View watch history"
-                title="Watch History"
-                className="inline-flex h-9 items-center justify-center gap-1.5 border border-zinc-200 px-2.5 text-[12px] font-medium text-zinc-600 transition-colors hover:border-zinc-400 hover:text-zinc-950 dark:border-white/10 dark:text-zinc-300 dark:hover:border-white/30 dark:hover:text-white"
-              >
-                <Clock size={15} strokeWidth={1.6} />
-                <span className="hidden sm:inline">History</span>
-              </button>
-            )}
+            <Link
+              href="/history"
+              aria-label="View watch history"
+              title="Watch History"
+              className={`inline-flex h-9 items-center justify-center gap-1.5 border px-2.5 text-[12px] font-medium transition-colors lg:hidden ${
+                pathname === '/history'
+                  ? 'border-rose-500/40 bg-rose-500/10 text-rose-600 dark:text-rose-400'
+                  : 'border-zinc-200 text-zinc-600 hover:border-zinc-400 hover:text-zinc-950 dark:border-white/10 dark:text-zinc-300 dark:hover:border-white/30 dark:hover:text-white'
+              }`}
+            >
+              <Clock size={15} strokeWidth={1.6} />
+              <span className="hidden sm:inline">History</span>
+            </Link>
             {hydrated && (
               <button
                 type="button"
@@ -277,14 +277,14 @@ function NavbarContent() {
         {mobileOpen && (
           <nav aria-label="Mobile navigation" className="max-h-[calc(100dvh-68px)] overflow-y-auto border-t border-zinc-200 bg-white px-5 py-5 dark:border-white/10 dark:bg-[#09090b] lg:hidden">
             <Link href="/" onClick={() => setMobileOpen(false)} className="block py-2 text-sm font-medium">Home</Link>
-            <button
-              type="button"
-              onClick={() => { setMobileOpen(false); setShowHistoryModal(true); }}
+            <Link
+              href="/history"
+              onClick={() => setMobileOpen(false)}
               className="flex w-full items-center gap-2 py-2 text-sm font-medium text-zinc-700 dark:text-zinc-200"
             >
               <Clock size={16} />
               <span>Watch History</span>
-            </button>
+            </Link>
             <div className="mt-5 grid grid-cols-2 gap-6">
               <div>
                 <p className="mb-3 text-[11px] font-semibold uppercase tracking-widest text-zinc-400">Movies</p>
@@ -303,10 +303,6 @@ function NavbarContent() {
         isOpen={showLicenseModal}
         onClose={() => setShowLicenseModal(false)}
         onSuccess={(newLicense) => { setLicense(newLicense); setShowLicenseModal(false); }}
-      />
-      <WatchHistoryModal
-        isOpen={showHistoryModal}
-        onClose={() => setShowHistoryModal(false)}
       />
     </>
   );

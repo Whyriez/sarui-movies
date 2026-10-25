@@ -42,11 +42,18 @@ const DetailSeasonEpisode = ({ tvDetails, tvSeasonDetail, episodes, trailerKey }
 
     useEffect(() => {
         if (!tmdbIdString) return;
+        const initial = getWatchItem(tmdbIdString, 'tv');
+        setHistoryItem(initial);
+        if (initial?.season === seasonNumberString && initial?.episode != null) {
+            const epIdx = episodes.findIndex((e) => e.episode_number === initial.episode);
+            if (epIdx >= 0) {
+                setCurrentPage(Math.floor(epIdx / pageSize) + 1);
+            }
+        }
         const refresh = () => setHistoryItem(getWatchItem(tmdbIdString, 'tv'));
-        refresh();
         window.addEventListener(WATCH_HISTORY_EVENT, refresh);
         return () => window.removeEventListener(WATCH_HISTORY_EVENT, refresh);
-    }, [tmdbIdString]);
+    }, [tmdbIdString, seasonNumberString, episodes, pageSize]);
 
     const year = tvSeasonDetail?.air_date
         ? new Date(tvSeasonDetail.air_date).getFullYear()
@@ -193,6 +200,24 @@ const DetailSeasonEpisode = ({ tvDetails, tvSeasonDetail, episodes, trailerKey }
 
                         {/* Action Buttons */}
                         <div className="mt-5 flex flex-wrap items-center justify-center md:justify-start gap-3 w-full">
+                            {historyItem?.season === seasonNumberString && historyItem?.episode != null && (
+                                <button
+                                    className="bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs sm:text-sm px-5 py-2.5 rounded-xl transition-all flex items-center gap-2 shadow-lg shadow-rose-600/20 hover:scale-[1.02] cursor-pointer"
+                                    onClick={() => {
+                                        const epObj = episodes.find((e) => e.episode_number === historyItem.episode);
+                                        if (epObj) {
+                                            handleShowModal('series', epObj);
+                                        } else {
+                                            setSelectedEpisode(historyItem.episode);
+                                            setModalContentType('series');
+                                            setIsModalOpen(true);
+                                        }
+                                    }}
+                                >
+                                    <Play size={15} className="fill-current" />
+                                    <span>Resume Episode {historyItem.episode}</span>
+                                </button>
+                            )}
                             <button
                                 className="bg-white hover:bg-zinc-100 text-zinc-800 dark:bg-zinc-900 dark:hover:bg-zinc-800 dark:text-white font-semibold text-xs sm:text-sm px-5 py-2.5 rounded-xl border border-zinc-300 dark:border-zinc-800 hover:border-zinc-400 dark:hover:border-zinc-700 transition-all flex items-center gap-2 shadow-sm"
                                 onClick={() => handleShowModal('trailer')}
