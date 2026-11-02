@@ -211,6 +211,7 @@ const Modal: React.FC<ModalProps> = ({
   const [showLicensePopup, setShowLicensePopup] = useState(false);
   const [resumeStartTime, setResumeStartTime] = useState<number | null>(null);
   const [resumeNotice, setResumeNotice] = useState<{ seconds: number; visible: boolean } | null>(null);
+  const latestProgressRef = useRef<number | null>(null);
 
   const isTrailer = contentType === 'trailer';
   const isSeries = contentType === 'series';
@@ -366,8 +367,17 @@ const Modal: React.FC<ModalProps> = ({
           payload.totalDuration;
 
         if (typeof current === 'number' && !isNaN(current) && current > 0) {
-          // Throttle updates: save if progressed by >= 3 seconds or on pause/ended
-          if (Math.abs(current - lastSavedTime) >= 3 || payload.event === 'pause' || payload.type === 'PAUSE') {
+          latestProgressRef.current = Math.floor(current);
+          // Throttle updates: save if progressed by >= 3 seconds or on pause/ended/seek/jump/unload
+          const isImmediateEvent =
+            payload.event === 'pause' ||
+            payload.type === 'PAUSE' ||
+            payload.event === 'seek' ||
+            payload.event === 'jump' ||
+            payload.event === 'unload' ||
+            payload.event === 'ended';
+
+          if (Math.abs(current - lastSavedTime) >= 3 || isImmediateEvent) {
             lastSavedTime = current;
             saveWatchProgress({
               tmdbId: String(tmdbId),
@@ -487,6 +497,7 @@ const Modal: React.FC<ModalProps> = ({
                 type="button"
                 onClick={() => {
                   setResumeStartTime(0);
+                  latestProgressRef.current = 0;
                   setResumeNotice(null);
                   reloadPlayer();
                 }}
@@ -526,7 +537,7 @@ const Modal: React.FC<ModalProps> = ({
             <>
               {isOpen && embedUrl && (
                 <iframe
-                  key={`${embedUrl}-${reloadKey}-${sandbox || 'compatible'}`}
+                  key={`${activeServer.id}-${tmdbId}-${season || '1'}-${episode || '1'}-${contentType}-${reloadKey}-${sandbox || 'compatible'}`}
                   src={embedUrl}
                   title={`${title} — ${isTrailer ? 'trailer' : 'video'}`}
                   className="absolute inset-0 h-full w-full border-0"
@@ -592,6 +603,9 @@ const Modal: React.FC<ModalProps> = ({
                   id={`${id}-server`}
                   value={activeServer.id}
                   onChange={(event) => {
+                    if (latestProgressRef.current !== null && latestProgressRef.current > 5) {
+                      setResumeStartTime(latestProgressRef.current);
+                    }
                     setSelectedServer(event.target.value);
                     setShowSubPanel(false);
                   }}
