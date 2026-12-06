@@ -5,15 +5,17 @@ import Link from 'next/link';
 import Poster from './ui/Poster';
 import {
   getWatchHistory,
-  removeWatchHistoryItem,
+  removeWatchHistoryItemSynced,
   WATCH_HISTORY_EVENT,
   formatProgressTime,
   formatRelativeTime,
   type WatchHistoryItem,
 } from '@/lib/watchHistory';
+import { useAuth } from './AuthProvider';
 import { ArrowRight, Clock, Play, X } from 'lucide-react';
 
 export default function ContinueWatching() {
+  const { user } = useAuth();
   const [items, setItems] = useState<WatchHistoryItem[]>([]);
   const [mounted, setMounted] = useState(false);
 
@@ -36,7 +38,7 @@ export default function ContinueWatching() {
   const handleRemove = (item: WatchHistoryItem, e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    removeWatchHistoryItem(item.id);
+    removeWatchHistoryItemSynced(item.id, Boolean(user));
   };
 
   return (

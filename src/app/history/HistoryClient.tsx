@@ -5,16 +5,18 @@ import Link from 'next/link';
 import Poster from '@/components/ui/Poster';
 import {
   getWatchHistory,
-  removeWatchHistoryItem,
-  clearWatchHistory,
+  removeWatchHistoryItemSynced,
+  clearWatchHistorySynced,
   WATCH_HISTORY_EVENT,
   formatProgressTime,
   formatRelativeTime,
   type WatchHistoryItem,
 } from '@/lib/watchHistory';
-import { Clock, Film, Play, Search, Trash2, Tv, X } from 'lucide-react';
+import { useAuth } from '@/components/AuthProvider';
+import { Clock, Cloud, Film, Play, RefreshCw, Search, Trash2, Tv, X } from 'lucide-react';
 
 export default function HistoryClient() {
+  const { user, syncingHistory, syncWatchHistoryNow } = useAuth();
   const [mounted, setMounted] = useState(false);
   const [items, setItems] = useState<WatchHistoryItem[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -52,11 +54,11 @@ export default function HistoryClient() {
   const handleRemove = (item: WatchHistoryItem, e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    removeWatchHistoryItem(item.id);
+    removeWatchHistoryItemSynced(item.id, Boolean(user));
   };
 
   const handleClearAll = () => {
-    clearWatchHistory();
+    clearWatchHistorySynced(Boolean(user));
     setConfirmClear(false);
   };
 
@@ -75,13 +77,31 @@ export default function HistoryClient() {
               </h1>
             </div>
             <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400">
-              Your recently watched movies, TV series, and anime saved locally in this browser
+              {user ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <Cloud size={13} className="text-emerald-500" />
+                  Tersinkronisasi otomatis ke akun <span className="font-mono font-medium text-zinc-700 dark:text-zinc-200">@{user.username}</span>
+                </span>
+              ) : (
+                'Riwayat tontonan tersimpan di browser ini. Masuk untuk menyinkronkan ke akun Anda.'
+              )}
             </p>
           </div>
 
-          {mounted && items.length > 0 && (
-            <div className="flex items-center gap-2 self-start sm:self-auto">
-              {confirmClear ? (
+          {mounted && (items.length > 0 || user) && (
+            <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+              {user && (
+                <button
+                  type="button"
+                  disabled={syncingHistory}
+                  onClick={() => void syncWatchHistoryNow()}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800 transition-colors shadow-sm cursor-pointer disabled:opacity-50"
+                >
+                  <RefreshCw size={13} className={syncingHistory ? 'animate-spin' : ''} />
+                  <span>{syncingHistory ? 'Syncing...' : 'Sync'}</span>
+                </button>
+              )}
+              {items.length > 0 && (confirmClear ? (
                 <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50/80 px-3 py-1.5 dark:border-red-500/30 dark:bg-red-950/30">
                   <span className="text-xs font-medium text-red-700 dark:text-red-300">
                     Clear all {items.length} items?
@@ -110,7 +130,7 @@ export default function HistoryClient() {
                   <Trash2 size={14} />
                   <span>Clear All History</span>
                 </button>
-              )}
+              ))}
             </div>
           )}
         </div>

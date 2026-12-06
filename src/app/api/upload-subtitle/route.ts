@@ -1,28 +1,43 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { getAuthenticatedSession } from '@/lib/auth';
+import { getClientIp, getUserAgent, logAuditEvent } from '@/lib/audit';
 
-// Inisialisasi Supabase (Gunakan Service Role Key agar bisa bypass RLS saat upload server-side jika perlu)
-// Atau gunakan Anon key jika policy bucket sudah allow insert public.
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY! // Gunakan Service Role Key untuk akses penuh di backend
-);
+export const dynamic = 'force-dynamic';
 
 // Helper: Convert SRT string ke VTT string
 function convertSrtToVtt(srtContent: string): string {
-  // 1. Ganti koma (,) di timestamp menjadi titik (.)
   let vtt = srtContent.replace(/(\d{2}):(\d{2}):(\d{2}),(\d{3})/g, '$1:$2:$3.$4');
-  
-  // 2. Tambahkan header WEBVTT
   if (!vtt.startsWith('WEBVTT')) {
     vtt = 'WEBVTT\n\n' + vtt;
   }
-  
   return vtt;
 }
 
 export async function POST(req: NextRequest) {
+  const ip = getClientIp(req);
+  const ua = getUserAgent(req);
+
   try {
+    const session = await getAuthenticatedSession(req);
+    if (!session.authenticated) {
+      await logAuditEvent({
+        eventType: 'anomaly_unauthorized_api',
+        severity: 'warn',
+        isAnomaly: true,
+        ipAddress: ip,
+        userAgent: ua,
+        path: req.nextUrl.pathname,
+        detail: `Percobaan upload subtitle tanpa login (${session.reason})`,
+      });
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const supabase = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.SUPABASE_SERVICE_ROLE_KEY!
+    );
+
     const formData = await req.formData();
     const file = formData.get('file') as File;
 
@@ -32,30 +47,25 @@ export async function POST(req: NextRequest) {
 
     const fileName = file.name;
     const fileExt = fileName.split('.').pop()?.toLowerCase();
-    
-    let fileBody: BodyInit | string = file;
-    let contentType = 'text/vtt';
-    let finalFileName = `${Date.now()}-${fileName.replace(/\.srt$/i, '.vtt')}`; // Pakai timestamp biar unik
 
-    // LOGIKA KONVERSI
+    let fileBody: BodyInit | string = file;
+    const contentType = 'text/vtt';
+    const finalFileName = `${Date.now()}-${fileName.replace(/\.srt$/i, '.vtt')}`;
+
     if (fileExt === 'srt') {
       const text = await file.text();
-      const vttContent = convertSrtToVtt(text);
-      fileBody = vttContent;
-      contentType = 'text/vtt';
+      fileBody = convertSrtToVtt(text);
     } else if (fileExt === 'vtt') {
-        // Jika sudah vtt, biarkan saja
-        fileBody = file;
+      fileBody = file;
     } else {
-        return NextResponse.json({ error: 'Only .srt and .vtt files are allowed' }, { status: 400 });
+      return NextResponse.json({ error: 'Only .srt and .vtt files are allowed' }, { status: 400 });
     }
 
-    // UPLOAD KE SUPABASE
     const { data, error } = await supabase.storage
-      .from('temp-subtitles') // Pastikan nama bucket sesuai
+      .from('temp-subtitles')
       .upload(finalFileName, fileBody, {
-        contentType: contentType,
-        upsert: false
+        contentType,
+        upsert: false,
       });
 
     if (error) {
@@ -63,13 +73,11 @@ export async function POST(req: NextRequest) {
       throw error;
     }
 
-    // DAPATKAN PUBLIC URL
-    const { data: { publicUrl } } = supabase.storage
-      .from('temp-subtitles')
-      .getPublicUrl(data.path);
+    const {
+      data: { publicUrl },
+    } = supabase.storage.from('temp-subtitles').getPublicUrl(data.path);
 
     return NextResponse.json({ url: publicUrl });
-
   } catch (error) {
     console.error('Upload handler error:', error);
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });

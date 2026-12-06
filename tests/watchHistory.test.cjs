@@ -151,3 +151,85 @@ test('removeWatchHistoryItem and clearWatchHistory work as expected', () => {
   assert.equal(lib.getWatchHistory().length, 0);
 });
 
+test('mergeWatchHistoryLists merges local and remote items, picks newer, preserves metadata, and caps at 40', () => {
+  const { lib } = loadWatchHistoryModule();
+
+  const local = [
+    {
+      id: 'movie-100',
+      tmdbId: '100',
+      mediaType: 'movie',
+      title: 'Interstellar',
+      posterPath: '/interstellar.jpg',
+      progressSeconds: 1500,
+      durationSeconds: 9000,
+      lastWatchedAt: 200000,
+    },
+    {
+      id: 'tv-66732',
+      tmdbId: '66732',
+      mediaType: 'tv',
+      title: 'Stranger Things',
+      season: '1',
+      episode: 2,
+      progressSeconds: 200,
+      lastWatchedAt: 100000,
+    },
+  ];
+
+  const remote = [
+    {
+      id: 'movie-100',
+      tmdbId: '100',
+      mediaType: 'movie',
+      title: 'Interstellar',
+      posterPath: null,
+      progressSeconds: 1900,
+      lastWatchedAt: 210000, // within 60s -> higher progress 1900 wins, posterPath preserved from local
+    },
+    {
+      id: 'tv-66732',
+      tmdbId: '66732',
+      mediaType: 'tv',
+      title: 'Stranger Things',
+      season: '2',
+      episode: 1,
+      progressSeconds: 50,
+      lastWatchedAt: 300000, // newer episode -> remote wins
+    },
+    {
+      id: 'movie-533535',
+      tmdbId: '533535',
+      mediaType: 'movie',
+      title: 'Deadpool & Wolverine',
+      progressSeconds: 600,
+      lastWatchedAt: 250000,
+    },
+  ];
+
+  const merged = lib.mergeWatchHistoryLists(local, remote);
+  assert.equal(merged.length, 3);
+  assert.equal(merged[0].id, 'tv-66732');
+  assert.equal(merged[0].season, '2');
+  assert.equal(merged[0].episode, 1);
+
+  assert.equal(merged[1].id, 'movie-533535');
+
+  assert.equal(merged[2].id, 'movie-100');
+  assert.equal(merged[2].progressSeconds, 1900);
+  assert.equal(merged[2].posterPath, '/interstellar.jpg');
+  assert.equal(merged[2].durationSeconds, 9000);
+
+  // Verify 40-item cap
+  const manyLocal = Array.from({ length: 45 }, (_, i) => ({
+    id: `movie-${i + 1}`,
+    tmdbId: String(i + 1),
+    mediaType: 'movie',
+    title: `Movie ${i + 1}`,
+    lastWatchedAt: (i + 1) * 1000,
+  }));
+  const capped = lib.mergeWatchHistoryLists(manyLocal, []);
+  assert.equal(capped.length, 40);
+  assert.equal(capped[0].tmdbId, '45');
+});
+

@@ -1,14 +1,28 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Captions, Check, ChevronDown, Key, RefreshCw, Shield, Sparkles, X } from 'lucide-react';
-import { isLicenseValid, getStoredLicense, getRemainingSeconds, formatDuration, LicenseData } from '@/lib/license';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Captions,
+  Check,
+  ChevronDown,
+  LoaderCircle,
+  LogOut,
+  RefreshCw,
+  Shield,
+  ShieldCheck,
+  UserCheck,
+  X,
+} from 'lucide-react';
+import { STREAM_SERVERS } from '@/lib/streamServers';
+import { formatDuration, getRemainingSecondsFromIso } from '@/lib/license';
 import {
   saveWatchProgress,
   getWatchItem,
   formatProgressTime,
+  pushWatchItemToServer,
 } from '@/lib/watchHistory';
-import { LicenseModal } from './LicenseModal';
+import { useAuth } from '../AuthProvider';
+import { LoginModal } from './LoginModal';
 
 export interface ModalProps {
   id?: string;
@@ -24,158 +38,7 @@ export interface ModalProps {
   backdropPath?: string | null;
 }
 
-type StreamContext = {
-  isSeries: boolean;
-  tmdbId: string;
-  season?: string;
-  episode?: number;
-  formattedTitle: string;
-  rawTitle: string;
-  subtitleUrl: string | null;
-  startTime?: number | null;
-};
-
-type ServerOption = {
-  id: string;
-  label: string;
-  disabled?: boolean;
-  supportsSubtitle?: boolean;
-  // Only enable iframe sandbox for providers verified to function with it.
-  supportsSandbox?: boolean;
-  referrerPolicy: 'no-referrer' | 'strict-origin-when-cross-origin';
-  getUrl: (ctx: StreamContext) => string;
-};
-
 const trimSlash = (value: string) => value.replace(/\/+$/, '');
-const seriesPath = (ctx: StreamContext, movie: string, tv: string) =>
-  ctx.isSeries && ctx.season && ctx.episode != null ? tv : movie;
-
-const SERVERS: ServerOption[] = [
-  {
-    id: 'server1',
-    label: 'Server 1',
-    referrerPolicy: 'strict-origin-when-cross-origin',
-    getUrl: ({ isSeries, tmdbId, season, episode, rawTitle, startTime }) => {
-      const base = trimSlash(
-        process.env.NEXT_PUBLIC_STREAM_PROVIDER_URL ||
-          'https://sarui-mov-provider.vercel.app',
-      );
-      const path = isSeries && season && episode != null
-        ? `/embed/tv/${encodeURIComponent(tmdbId)}/${encodeURIComponent(season)}/${episode}`
-        : `/embed/movie/${encodeURIComponent(tmdbId)}`;
-      const params = new URLSearchParams({ autoplay: '1' });
-      if (rawTitle) params.set('title', rawTitle);
-      if (startTime && startTime > 5) {
-        params.set('t', String(Math.floor(startTime)));
-      }
-
-      // Never put an API secret or NEXT_PUBLIC_* key in a browser iframe URL.
-      // If the provider requires authentication, resolve a short-lived embed
-      // URL or session server-side, and use that URL instead.
-      return `${base}${path}?${params.toString()}`;
-    },
-  },
-  {
-    id: 'server2',
-    label: 'Server 2',
-    disabled: true,
-    referrerPolicy: 'no-referrer',
-    getUrl: (ctx) => {
-      const base = trimSlash(
-        process.env.NEXT_PUBLIC_EMBED_SERVER2 ||
-          'https://media-streaming-ecru.vercel.app',
-      );
-      return seriesPath(
-        ctx,
-        `${base}/media/tmdb-movie-${ctx.tmdbId}-${ctx.formattedTitle}`,
-        `${base}/media/tmdb-tv-${ctx.tmdbId}-${ctx.formattedTitle}`,
-      );
-    },
-  },
-  {
-    id: 'server3',
-    label: 'Server 3',
-    supportsSandbox: true,
-    referrerPolicy: 'no-referrer',
-    getUrl: (ctx) => {
-      const base = trimSlash(process.env.NEXT_PUBLIC_EMBED_SERVER1 || 'https://embedwave.cc');
-      return seriesPath(
-        ctx,
-        `${base}/embed/movie/${ctx.tmdbId}`,
-        `${base}/embed/tv/${ctx.tmdbId}/${ctx.season}/${ctx.episode}`,
-      );
-    },
-  },
-  {
-    id: 'server4',
-    label: 'Server 4',
-    referrerPolicy: 'no-referrer',
-    getUrl: (ctx) => {
-      const base = trimSlash(
-        process.env.NEXT_PUBLIC_EMBED_SERVER3 || 'https://watch.embed-api.stream',
-      );
-      return seriesPath(
-        ctx,
-        `${base}/embed/movie/${ctx.tmdbId}`,
-        `${base}/embed/tv/${ctx.tmdbId}/${ctx.season}/${ctx.episode}`,
-      );
-    },
-  },
-  {
-    id: 'server5',
-    label: 'Server 5',
-    supportsSubtitle: true,
-    referrerPolicy: 'no-referrer',
-    getUrl: (ctx) => {
-      const base = trimSlash(process.env.NEXT_PUBLIC_EMBED_SERVER4 || 'https://vidlink.pro');
-      const path = seriesPath(
-        ctx,
-        `${base}/movie/${ctx.tmdbId}`,
-        `${base}/tv/${ctx.tmdbId}/${ctx.season}/${ctx.episode}`,
-      );
-      const query = new URLSearchParams();
-      if (ctx.isSeries) query.set('nextbutton', 'true');
-      if (ctx.startTime && ctx.startTime > 5) {
-        query.set('start', String(Math.floor(ctx.startTime)));
-      }
-      if (ctx.subtitleUrl) {
-        query.set('sub_file', ctx.subtitleUrl);
-        query.set('sub_label', 'Custom Subtitle');
-      }
-      return query.size ? `${path}?${query.toString()}` : path;
-    },
-  },
-  {
-    id: 'server6',
-    label: 'Server 6',
-    referrerPolicy: 'no-referrer',
-    getUrl: (ctx) => {
-      const base = trimSlash(process.env.NEXT_PUBLIC_EMBED_SERVER5 || 'https://multiembed.mov');
-      const query = new URLSearchParams({ video_id: ctx.tmdbId, tmdb: '1' });
-      if (ctx.isSeries && ctx.season && ctx.episode != null) {
-        query.set('s', ctx.season);
-        query.set('e', String(ctx.episode));
-      }
-      return `${base}/?${query.toString()}`;
-    },
-  },
-  {
-    id: 'server7',
-    label: 'Server 7',
-    referrerPolicy: 'no-referrer',
-    getUrl: (ctx) => {
-      const base = trimSlash(process.env.NEXT_PUBLIC_EMBED_SERVER6 || 'https://vidsrc.sh/embed');
-      return seriesPath(
-        ctx,
-        `${base}/movie/${ctx.tmdbId}`,
-        `${base}/tv/${ctx.tmdbId}/${ctx.season}/${ctx.episode}`,
-      );
-    },
-  },
-];
-
-const formatTitle = (title: string) =>
-  title.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 const controlButton =
   'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-white/55 transition-colors hover:bg-white/[0.07] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 disabled:cursor-not-allowed disabled:opacity-30';
@@ -195,6 +58,8 @@ const Modal: React.FC<ModalProps> = ({
 }) => {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const { user, loading: authLoading, refreshAuth, logout } = useAuth();
+
   const [selectedServer, setSelectedServer] = useState('server1');
   const [reloadKey, setReloadKey] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
@@ -205,48 +70,76 @@ const Modal: React.FC<ModalProps> = ({
   const [isUploadingSub, setIsUploadingSub] = useState(false);
   const [uploadError, setUploadError] = useState('');
   const [restrictPopups, setRestrictPopups] = useState(true);
-  const [hasValidLicense, setHasValidLicense] = useState(false);
-  const [licenseData, setLicenseData] = useState<LicenseData | null>(null);
-  const [remainingDemoSeconds, setRemainingDemoSeconds] = useState<number | null>(null);
-  const [showLicensePopup, setShowLicensePopup] = useState(false);
+
+  const [authorizedUrl, setAuthorizedUrl] = useState<string | null>(null);
+  const [authorizingStream, setAuthorizingStream] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
+
   const [resumeStartTime, setResumeStartTime] = useState<number | null>(null);
   const [resumeNotice, setResumeNotice] = useState<{ seconds: number; visible: boolean } | null>(null);
   const latestProgressRef = useRef<number | null>(null);
+  const latestDurationRef = useRef<number | null>(null);
+  const watchLogIdRef = useRef<number | null>(null);
+  const lastServerSyncAtRef = useRef<number>(0);
 
   const isTrailer = contentType === 'trailer';
   const isSeries = contentType === 'series';
   const activeServer = useMemo(
-    () => SERVERS.find((server) => server.id === selectedServer && !server.disabled) || SERVERS[0],
+    () => STREAM_SERVERS.find((server) => server.id === selectedServer && !server.disabled) || STREAM_SERVERS[0],
     [selectedServer],
   );
 
-  const streamContext = useMemo<StreamContext>(
-    () => ({
-      isSeries,
-      tmdbId,
-      season,
-      episode,
-      formattedTitle: formatTitle(title),
-      rawTitle: title,
-      subtitleUrl,
-      startTime: resumeStartTime,
-    }),
-    [isSeries, tmdbId, season, episode, title, subtitleUrl, resumeStartTime],
-  );
+  const trailerUrl = useMemo(() => {
+    if (!isTrailer || !trailerKey) return null;
+    const youtubeBase = trimSlash(process.env.NEXT_PUBLIC_YOUTUBE || 'https://www.youtube.com');
+    return `${youtubeBase}/embed/${encodeURIComponent(trailerKey)}?autoplay=1&rel=0`;
+  }, [isTrailer, trailerKey]);
 
-  const embedUrl = useMemo(() => {
-    if (!contentType) return null;
-    if (isTrailer) {
-      if (!trailerKey) return null;
-      const youtubeBase = trimSlash(process.env.NEXT_PUBLIC_YOUTUBE || 'https://www.youtube.com');
-      return `${youtubeBase}/embed/${encodeURIComponent(trailerKey)}?autoplay=1&rel=0`;
-    }
-    return activeServer.getUrl(streamContext);
-  }, [contentType, isTrailer, trailerKey, activeServer, streamContext]);
+  const embedUrl = isTrailer ? trailerUrl : authorizedUrl;
 
   const sandbox = !isTrailer && restrictPopups && activeServer.supportsSandbox
     ? 'allow-scripts allow-same-origin allow-forms allow-presentation'
     : undefined;
+
+  const flushServerProgress = useCallback(
+    (progressSec: number, durationSec?: number | null) => {
+      const watchLogId = watchLogIdRef.current;
+      if (progressSec <= 0) return;
+
+      if (watchLogId) {
+        const payload = JSON.stringify({
+          watchLogId,
+          progressSeconds: Math.floor(progressSec),
+          durationSeconds: durationSec && durationSec > 0 ? Math.floor(durationSec) : undefined,
+        });
+
+        fetch('/api/watch/progress', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: payload,
+          keepalive: true,
+          cache: 'no-store',
+        }).catch(() => {});
+      }
+
+      if (user && tmdbId) {
+        const updatedItem = saveWatchProgress({
+          tmdbId: String(tmdbId),
+          mediaType: isSeries ? 'tv' : 'movie',
+          title,
+          season: season ? String(season) : undefined,
+          episode: episode != null ? Number(episode) : undefined,
+          posterPath,
+          backdropPath,
+          progressSeconds: Math.floor(progressSec),
+          durationSeconds: durationSec && durationSec > 0 ? Math.floor(durationSec) : undefined,
+        });
+        pushWatchItemToServer(updatedItem);
+      }
+    },
+    [user, tmdbId, isSeries, title, season, episode, posterPath, backdropPath],
+  );
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -261,45 +154,34 @@ const Modal: React.FC<ModalProps> = ({
     setSubtitleFileName('');
     setShowSubPanel(false);
     setUploadError('');
+    setAuthorizedUrl(null);
+    setAuthError(null);
+    watchLogIdRef.current = null;
   }, [tmdbId, season, episode, contentType]);
 
+  // Compute remaining expiry seconds for logged-in user
   useEffect(() => {
-    if (!isOpen || !embedUrl) return;
-    setIsLoading(true);
-    setHasFrameError(false);
-  }, [isOpen, embedUrl, reloadKey]);
-
-  // Check stored license when modal opens
-  useEffect(() => {
-    if (!isOpen) return;
-    const valid = isLicenseValid();
-    setHasValidLicense(valid);
-    const current = getStoredLicense();
-    setLicenseData(current);
-    if (current?.expiresAt) {
-      setRemainingDemoSeconds(getRemainingSeconds());
-    } else {
-      setRemainingDemoSeconds(null);
+    if (!isOpen || !user?.expiresAt) {
+      setRemainingSeconds(null);
+      return;
     }
-  }, [isOpen]);
-
-  // Active countdown for time-limited licenses (demo or custom)
-  useEffect(() => {
-    if (!isOpen || !hasValidLicense || !licenseData?.expiresAt) return;
-    const interval = setInterval(() => {
-      const remaining = getRemainingSeconds();
-      setRemainingDemoSeconds(remaining);
-      if (remaining !== null && remaining <= 0) {
-        setHasValidLicense(false);
-        setRemainingDemoSeconds(0);
+    const tick = () => {
+      const rem = getRemainingSecondsFromIso(user.expiresAt);
+      setRemainingSeconds(rem);
+      if (rem !== null && rem <= 0) {
+        setAuthorizedUrl(null);
+        setAuthError('Masa aktif akun Anda telah berakhir. Hubungi admin untuk perpanjangan.');
+        void refreshAuth();
       }
-    }, 1000);
+    };
+    tick();
+    const interval = setInterval(tick, 1000);
     return () => clearInterval(interval);
-  }, [isOpen, hasValidLicense, licenseData]);
+  }, [isOpen, user?.expiresAt, refreshAuth]);
 
-  // Track watch history & auto-resume position when playback begins
+  // Track watch history & auto-resume position
   useEffect(() => {
-    if (!isOpen || isTrailer || !tmdbId) {
+    if (!isOpen || isTrailer || !tmdbId || !user) {
       setResumeNotice(null);
       setResumeStartTime(null);
       return;
@@ -322,8 +204,7 @@ const Modal: React.FC<ModalProps> = ({
       }
     }
 
-    // Register initial watch entry
-    saveWatchProgress({
+    const saved = saveWatchProgress({
       tmdbId: String(tmdbId),
       mediaType: isSeries ? 'tv' : 'movie',
       title,
@@ -334,7 +215,97 @@ const Modal: React.FC<ModalProps> = ({
       progressSeconds: startPos ?? previous?.progressSeconds,
       durationSeconds: previous?.durationSeconds,
     });
-  }, [isOpen, isTrailer, tmdbId, isSeries, season, episode, title, posterPath, backdropPath]);
+    pushWatchItemToServer(saved);
+  }, [isOpen, isTrailer, user, tmdbId, isSeries, season, episode, title, posterPath, backdropPath]);
+
+  // Authorize stream on the server whenever modal opens for an authenticated user
+  useEffect(() => {
+    if (!isOpen || !contentType || isTrailer) return;
+
+    if (authLoading) return;
+    if (!user) {
+      setAuthorizedUrl(null);
+      setAuthorizingStream(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    setAuthorizingStream(true);
+    setAuthError(null);
+    setAuthorizedUrl(null);
+    setHasFrameError(false);
+
+    (async () => {
+      try {
+        const res = await fetch('/api/stream/authorize', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            tmdbId,
+            mediaType: isSeries ? 'tv' : 'movie',
+            title,
+            season,
+            episode,
+            serverId: activeServer.id,
+            startTime: resumeStartTime,
+            subtitleUrl,
+          }),
+          cache: 'no-store',
+          signal: controller.signal,
+        });
+
+        const data = await res.json().catch(() => ({}));
+        if (controller.signal.aborted) return;
+
+        if (res.status === 401 || res.status === 403) {
+          setAuthError(data?.message || 'Sesi berakhir. Silakan login kembali.');
+          setAuthorizedUrl(null);
+          await refreshAuth();
+          return;
+        }
+
+        if (!res.ok || !data?.authorized || !data?.embedUrl) {
+          throw new Error(data?.message || 'Gagal memuat otorisasi stream.');
+        }
+
+        watchLogIdRef.current = typeof data.watchLogId === 'number' ? data.watchLogId : null;
+        lastServerSyncAtRef.current = Date.now();
+        setAuthorizedUrl(String(data.embedUrl));
+        setIsLoading(true);
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        setAuthError(err instanceof Error ? err.message : 'Gagal menghubungi server.');
+      } finally {
+        if (!controller.signal.aborted) {
+          setAuthorizingStream(false);
+        }
+      }
+    })();
+
+    return () => controller.abort();
+  }, [
+    isOpen,
+    contentType,
+    isTrailer,
+    authLoading,
+    user,
+    tmdbId,
+    isSeries,
+    title,
+    season,
+    episode,
+    activeServer.id,
+    resumeStartTime,
+    subtitleUrl,
+    reloadKey,
+    refreshAuth,
+  ]);
+
+  useEffect(() => {
+    if (!isOpen || !embedUrl) return;
+    setIsLoading(true);
+    setHasFrameError(false);
+  }, [isOpen, embedUrl, reloadKey]);
 
   // Auto-dismiss resume notice after 8 seconds
   useEffect(() => {
@@ -345,7 +316,7 @@ const Modal: React.FC<ModalProps> = ({
     return () => clearTimeout(timer);
   }, [resumeNotice?.visible]);
 
-  // Listen for progress / playback time updates from iframe postMessage
+  // Listen for progress updates from iframe postMessage and sync locally + to MySQL
   useEffect(() => {
     if (!isOpen || isTrailer || !tmdbId) return;
 
@@ -355,7 +326,6 @@ const Modal: React.FC<ModalProps> = ({
         const payload = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
         if (!payload || typeof payload !== 'object') return;
 
-        // Support formats from SaruiMov Provider, VidLink, Plyr, or HTML5 postMessage
         const current =
           payload.currentTime ??
           payload.data?.currentTime ??
@@ -368,7 +338,10 @@ const Modal: React.FC<ModalProps> = ({
 
         if (typeof current === 'number' && !isNaN(current) && current > 0) {
           latestProgressRef.current = Math.floor(current);
-          // Throttle updates: save if progressed by >= 3 seconds or on pause/ended/seek/jump/unload
+          if (typeof duration === 'number' && duration > 0) {
+            latestDurationRef.current = Math.floor(duration);
+          }
+
           const isImmediateEvent =
             payload.event === 'pause' ||
             payload.type === 'PAUSE' ||
@@ -392,17 +365,39 @@ const Modal: React.FC<ModalProps> = ({
                 typeof duration === 'number' && duration > 0 ? Math.floor(duration) : undefined,
             });
           }
+
+          const now = Date.now();
+          if (isImmediateEvent || now - lastServerSyncAtRef.current >= 15_000) {
+            lastServerSyncAtRef.current = now;
+            flushServerProgress(current, typeof duration === 'number' ? duration : null);
+          }
         }
       } catch {
         // Non-JSON or foreign postMessage
       }
     };
 
+    const onBeforeUnload = () => {
+      if (latestProgressRef.current && latestProgressRef.current > 0) {
+        flushServerProgress(latestProgressRef.current, latestDurationRef.current);
+      }
+    };
+
     window.addEventListener('message', onMessage);
-    return () => window.removeEventListener('message', onMessage);
-  }, [isOpen, isTrailer, tmdbId, isSeries, season, episode, title, posterPath, backdropPath]);
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => {
+      window.removeEventListener('message', onMessage);
+      window.removeEventListener('beforeunload', onBeforeUnload);
+      if (latestProgressRef.current && latestProgressRef.current > 0) {
+        flushServerProgress(latestProgressRef.current, latestDurationRef.current);
+      }
+    };
+  }, [isOpen, isTrailer, tmdbId, isSeries, season, episode, title, posterPath, backdropPath, flushServerProgress]);
 
   const requestClose = () => {
+    if (latestProgressRef.current && latestProgressRef.current > 0) {
+      flushServerProgress(latestProgressRef.current, latestDurationRef.current);
+    }
     if (onClose) onClose();
     else dialogRef.current?.close();
   };
@@ -450,6 +445,8 @@ const Modal: React.FC<ModalProps> = ({
     }
   };
 
+  const showLoginOverlay = !isTrailer && !authLoading && !user;
+
   return (
     <dialog
       ref={dialogRef}
@@ -464,7 +461,6 @@ const Modal: React.FC<ModalProps> = ({
       }}
       className="fixed inset-0 m-auto h-[100dvh] max-h-[100dvh] w-screen max-w-none overflow-hidden border-0 bg-[#101010] p-0 text-white shadow-2xl outline-none backdrop:bg-black/85 backdrop:backdrop-blur-[3px] open:flex open:flex-col sm:h-auto sm:max-h-[94dvh] sm:w-[calc(100vw-48px)] sm:max-w-[1240px] sm:rounded-xl sm:border sm:border-white/[0.10]"
     >
-      {/* Header: title, quiet metadata, and close. */}
       <header className="flex min-h-[72px] shrink-0 items-center justify-between gap-4 px-5 sm:px-7">
         <div className="min-w-0">
           <h2
@@ -486,11 +482,10 @@ const Modal: React.FC<ModalProps> = ({
         </button>
       </header>
 
-      {/* The film should take the largest share of visual attention. */}
       <section className="relative flex min-h-0 flex-1 items-center justify-center bg-black sm:flex-none">
         <div className="relative aspect-video w-full max-h-[calc(100dvh-176px)] overflow-hidden bg-black sm:max-h-[min(72dvh,760px)]">
-          {resumeNotice && resumeNotice.visible && (
-            <div className="absolute top-3 left-3 z-30 flex items-center gap-2 rounded-xl border border-white/15 bg-black/85 px-3 py-1.5 sm:px-3.5 sm:py-2 text-[11px] sm:text-xs font-medium text-white shadow-xl backdrop-blur-md animate-in fade-in slide-in-from-top-2">
+          {resumeNotice && resumeNotice.visible && user && (
+            <div className="absolute left-3 top-3 z-30 flex items-center gap-2 rounded-xl border border-white/15 bg-black/85 px-3 py-1.5 text-[11px] font-medium text-white shadow-xl backdrop-blur-md sm:px-3.5 sm:py-2 sm:text-xs">
               <span>Melanjutkan dari {formatProgressTime(resumeNotice.seconds)}</span>
               <span className="text-white/30">•</span>
               <button
@@ -501,14 +496,14 @@ const Modal: React.FC<ModalProps> = ({
                   setResumeNotice(null);
                   reloadPlayer();
                 }}
-                className="text-rose-400 hover:text-rose-300 underline underline-offset-2 transition-colors cursor-pointer"
+                className="cursor-pointer text-rose-400 underline underline-offset-2 transition-colors hover:text-rose-300"
               >
                 Mulai dari awal
               </button>
               <button
                 type="button"
                 onClick={() => setResumeNotice(null)}
-                className="ml-1 text-white/50 hover:text-white cursor-pointer"
+                className="ml-1 cursor-pointer text-white/50 hover:text-white"
                 aria-label="Tutup pemberitahuan"
               >
                 <X size={13} />
@@ -516,20 +511,15 @@ const Modal: React.FC<ModalProps> = ({
             </div>
           )}
 
-          {!isTrailer && !hasValidLicense ? (
-            <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/95 overflow-y-auto p-4">
-              <LicenseModal
+          {showLoginOverlay ? (
+            <div className="absolute inset-0 z-30 flex items-center justify-center overflow-y-auto bg-black/95 p-4">
+              <LoginModal
                 inline
                 isOpen={true}
-                onSuccess={(newLic) => {
-                  setHasValidLicense(true);
-                  setLicenseData(newLic);
-                  if (newLic.expiresAt) {
-                    setRemainingDemoSeconds(getRemainingSeconds());
-                  } else {
-                    setRemainingDemoSeconds(null);
-                  }
-                  reloadPlayer();
+                initialMessage={authError}
+                onSuccess={() => {
+                  setAuthError(null);
+                  void refreshAuth();
                 }}
               />
             </div>
@@ -558,27 +548,32 @@ const Modal: React.FC<ModalProps> = ({
                 />
               )}
 
-              {isOpen && embedUrl && isLoading && (
-                <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-[#070707]" role="status" aria-label="Loading video">
-                  <span className="h-7 w-7 animate-spin rounded-full border-2 border-white/15 border-t-white/75" />
+              {isOpen && (authorizingStream || authLoading || (embedUrl && isLoading)) && (
+                <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-[#070707]" role="status" aria-label="Loading video">
+                  <LoaderCircle className="h-7 w-7 animate-spin text-white/75" />
+                  {authorizingStream && (
+                    <span className="text-xs text-white/50">Memverifikasi akses stream...</span>
+                  )}
                 </div>
               )}
 
-              {(!embedUrl || hasFrameError) && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center">
+              {!authorizingStream && !authLoading && (!embedUrl || hasFrameError || authError) && (
+                <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-black/90 px-6 text-center">
                   <p className="text-[15px] font-medium text-white/85">
-                    {isTrailer ? 'Trailer not available' : 'Video cannot be displayed'}
+                    {isTrailer ? 'Trailer not available' : authError || 'Video cannot be displayed'}
                   </p>
                   <p className="max-w-xs text-[13px] leading-6 text-white/45">
-                    {isTrailer ? 'Trailer is not yet available for this title.' : 'Try reloading or select a different server.'}
+                    {isTrailer
+                      ? 'Trailer is not yet available for this title.'
+                      : 'Coba muat ulang atau pilih server lain.'}
                   </p>
-                  {embedUrl && (
+                  {!isTrailer && (
                     <button
                       type="button"
                       onClick={reloadPlayer}
                       className="mt-2 border-b border-white/40 pb-1 text-[13px] text-white/85 hover:border-white"
                     >
-                      Try again
+                      Coba lagi
                     </button>
                   )}
                 </div>
@@ -611,7 +606,7 @@ const Modal: React.FC<ModalProps> = ({
                   }}
                   className="h-10 min-w-[148px] appearance-none rounded-md border border-white/[0.12] bg-[#1b1b1b] py-2 pl-3 pr-9 text-[13px] font-medium text-white/90 outline-none transition-colors hover:border-white/25 focus-visible:border-white/50"
                 >
-                  {SERVERS.map((server) => (
+                  {STREAM_SERVERS.map((server) => (
                     <option key={server.id} value={server.id} disabled={server.disabled}>
                       {server.label}{server.disabled ? ' (Unavailable)' : ''}
                     </option>
@@ -624,32 +619,27 @@ const Modal: React.FC<ModalProps> = ({
                 />
               </div>
 
-              {/* License Status Badge */}
-              {hasValidLicense && (
-                <div className="hidden sm:flex items-center gap-2 pl-3 border-l border-white/10">
-                  {licenseData?.type === 'master' ? (
-                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500/10 border border-amber-500/25 px-2.5 py-1 text-[11px] font-semibold text-amber-300">
-                      <Key size={12} className="text-amber-400" />
-                      Master VIP
-                    </span>
-                  ) : licenseData?.type === 'custom' ? (
-                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-1 text-[11px] font-semibold text-emerald-300">
-                      <Sparkles size={12} className="text-emerald-400" />
-                      {licenseData.name || 'Custom'}: {remainingDemoSeconds !== null ? formatDuration(remainingDemoSeconds) : 'Active'}
+              {user && (
+                <div className="hidden items-center gap-2 border-l border-white/10 pl-3 sm:flex">
+                  {user.role === 'admin' ? (
+                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/25 bg-amber-500/10 px-2.5 py-1 text-[11px] font-semibold text-amber-300">
+                      <ShieldCheck size={12} className="text-amber-400" />
+                      Admin · @{user.username}
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-rose-500/10 border border-rose-500/25 px-2.5 py-1 text-[11px] font-semibold text-rose-300">
-                      <Sparkles size={12} className="text-rose-400" />
-                      Demo: {remainingDemoSeconds !== null ? formatDuration(remainingDemoSeconds) : '30m'}
+                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-300">
+                      <UserCheck size={12} className="text-emerald-400" />
+                      @{user.username} · {remainingSeconds !== null ? formatDuration(remainingSeconds) : 'Aktif'}
                     </span>
                   )}
                   <button
                     type="button"
-                    onClick={() => setShowLicensePopup(true)}
-                    className="text-[11px] text-zinc-400 hover:text-white underline underline-offset-4"
-                    title="Change or renew license"
+                    onClick={() => void logout()}
+                    className="inline-flex items-center gap-1 text-[11px] text-zinc-400 hover:text-white"
+                    title="Keluar dari akun"
                   >
-                    Manage
+                    <LogOut size={12} />
+                    <span>Keluar</span>
                   </button>
                 </div>
               )}
@@ -743,24 +733,6 @@ const Modal: React.FC<ModalProps> = ({
             </div>
           )}
         </footer>
-      )}
-
-      {showLicensePopup && (
-        <LicenseModal
-          isOpen={showLicensePopup}
-          onClose={() => setShowLicensePopup(false)}
-          onSuccess={(newLic) => {
-            setHasValidLicense(true);
-            setLicenseData(newLic);
-            setShowLicensePopup(false);
-            if (newLic.expiresAt) {
-              setRemainingDemoSeconds(getRemainingSeconds());
-            } else {
-              setRemainingDemoSeconds(null);
-            }
-            reloadPlayer();
-          }}
-        />
       )}
     </dialog>
   );
