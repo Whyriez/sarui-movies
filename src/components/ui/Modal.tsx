@@ -78,6 +78,16 @@ const Modal: React.FC<ModalProps> = ({
 
   const [resumeStartTime, setResumeStartTime] = useState<number | null>(null);
   const [resumeNotice, setResumeNotice] = useState<{ seconds: number; visible: boolean } | null>(null);
+  const [activeSeason, setActiveSeason] = useState<string | undefined>(
+    season ? String(season) : undefined
+  );
+  const [activeEpisode, setActiveEpisode] = useState<number | undefined>(
+    episode != null ? Number(episode) : undefined
+  );
+  const activeSeasonRef = useRef<string | undefined>(season ? String(season) : undefined);
+  const activeEpisodeRef = useRef<number | undefined>(
+    episode != null ? Number(episode) : undefined
+  );
   const latestProgressRef = useRef<number | null>(null);
   const latestDurationRef = useRef<number | null>(null);
   const watchLogIdRef = useRef<number | null>(null);
@@ -124,12 +134,14 @@ const Modal: React.FC<ModalProps> = ({
       }
 
       if (user && tmdbId) {
+        const curSeason = activeSeasonRef.current;
+        const curEpisode = activeEpisodeRef.current;
         const updatedItem = saveWatchProgress({
           tmdbId: String(tmdbId),
           mediaType: isSeries ? 'tv' : 'movie',
           title,
-          season: season ? String(season) : undefined,
-          episode: episode != null ? Number(episode) : undefined,
+          season: curSeason,
+          episode: curEpisode,
           posterPath,
           backdropPath,
           progressSeconds: Math.floor(progressSec),
@@ -138,7 +150,7 @@ const Modal: React.FC<ModalProps> = ({
         pushWatchItemToServer(updatedItem);
       }
     },
-    [user, tmdbId, isSeries, title, season, episode, posterPath, backdropPath],
+    [user, tmdbId, isSeries, title, posterPath, backdropPath],
   );
 
   useEffect(() => {
@@ -147,6 +159,15 @@ const Modal: React.FC<ModalProps> = ({
     if (isOpen && !dialog.open) dialog.showModal();
     if (!isOpen && dialog.open) dialog.close();
   }, [isOpen]);
+
+  useEffect(() => {
+    const nextSeason = season ? String(season) : undefined;
+    const nextEpisode = episode != null ? Number(episode) : undefined;
+    setActiveSeason(nextSeason);
+    setActiveEpisode(nextEpisode);
+    activeSeasonRef.current = nextSeason;
+    activeEpisodeRef.current = nextEpisode;
+  }, [tmdbId, season, episode, isOpen]);
 
   useEffect(() => {
     setSelectedServer('server1');
@@ -170,7 +191,7 @@ const Modal: React.FC<ModalProps> = ({
       setRemainingSeconds(rem);
       if (rem !== null && rem <= 0) {
         setAuthorizedUrl(null);
-        setAuthError('Masa aktif akun Anda telah berakhir. Hubungi admin untuk perpanjangan.');
+        setAuthError('Your account has expired. Please contact an administrator to renew.');
         void refreshAuth();
       }
     };
@@ -244,8 +265,8 @@ const Modal: React.FC<ModalProps> = ({
             tmdbId,
             mediaType: isSeries ? 'tv' : 'movie',
             title,
-            season,
-            episode,
+            season: activeSeasonRef.current ?? (season ? String(season) : undefined),
+            episode: activeEpisodeRef.current ?? (episode != null ? Number(episode) : undefined),
             serverId: activeServer.id,
             startTime: resumeStartTime,
             subtitleUrl,
@@ -258,14 +279,14 @@ const Modal: React.FC<ModalProps> = ({
         if (controller.signal.aborted) return;
 
         if (res.status === 401 || res.status === 403) {
-          setAuthError(data?.message || 'Sesi berakhir. Silakan login kembali.');
+          setAuthError(data?.message || 'Session expired. Please sign in again.');
           setAuthorizedUrl(null);
           await refreshAuth();
           return;
         }
 
         if (!res.ok || !data?.authorized || !data?.embedUrl) {
-          throw new Error(data?.message || 'Gagal memuat otorisasi stream.');
+          throw new Error(data?.message || 'Failed to authorize stream.');
         }
 
         watchLogIdRef.current = typeof data.watchLogId === 'number' ? data.watchLogId : null;
@@ -274,7 +295,7 @@ const Modal: React.FC<ModalProps> = ({
         setIsLoading(true);
       } catch (err) {
         if (controller.signal.aborted) return;
-        setAuthError(err instanceof Error ? err.message : 'Gagal menghubungi server.');
+        setAuthError(err instanceof Error ? err.message : 'Unable to reach server.');
       } finally {
         if (!controller.signal.aborted) {
           setAuthorizingStream(false);
@@ -316,15 +337,97 @@ const Modal: React.FC<ModalProps> = ({
     return () => clearTimeout(timer);
   }, [resumeNotice?.visible]);
 
-  // Listen for progress updates from iframe postMessage and sync locally + to MySQL
+  // Listen for progress updates and in-embed episode changes from iframe postMessage
   useEffect(() => {
     if (!isOpen || isTrailer || !tmdbId) return;
 
     let lastSavedTime = 0;
+
+    const handleEpisodeSwitch = (nextSeason: string, nextEpisode: number) => {
+      const prevSeason = activeSeasonRef.current;
+      const prevEpisode = activeEpisodeRef.current;
+      if (prevSeason === nextSeason && prevEpisode === nextEpisode) return;
+
+      // Flush final progress for previous episode before switching state
+      if (latestProgressRef.current && latestProgressRef.current > 0) {
+        flushServerProgress(latestProgressRef.current, latestDurationRef.current);
+      }
+
+      activeSeasonRef.current = nextSeason;
+      activeEpisodeRef.current = nextEpisode;
+      setActiveSeason(nextSeason);
+      setActiveEpisode(nextEpisode);
+      latestProgressRef.current = 0;
+      latestDurationRef.current = null;
+      lastSavedTime = 0;
+      setResumeNotice(null);
+
+      const saved = saveWatchProgress({
+        tmdbId: String(tmdbId),
+        mediaType: 'tv',
+        title,
+        season: nextSeason,
+        episode: nextEpisode,
+        posterPath,
+        backdropPath,
+        progressSeconds: 0,
+      });
+
+      if (user) {
+        pushWatchItemToServer(saved);
+        fetch('/api/watch/episode', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            tmdbId: String(tmdbId),
+            title,
+            season: nextSeason,
+            episode: nextEpisode,
+            serverId: activeServer.id,
+          }),
+          keepalive: true,
+          cache: 'no-store',
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((data) => {
+            if (data && typeof data.watchLogId === 'number') {
+              watchLogIdRef.current = data.watchLogId;
+            }
+          })
+          .catch(() => {});
+      }
+    };
+
     const onMessage = (event: MessageEvent) => {
       try {
         const payload = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
         if (!payload || typeof payload !== 'object') return;
+
+        const rawSeason = payload.season ?? payload.data?.season;
+        const rawEpisode = payload.episode ?? payload.data?.episode;
+        const msgSeason =
+          rawSeason != null && String(rawSeason).trim() ? String(rawSeason).trim() : undefined;
+        const msgEpisode =
+          rawEpisode != null && Number.isFinite(Number(rawEpisode)) && Number(rawEpisode) > 0
+            ? Math.floor(Number(rawEpisode))
+            : undefined;
+
+        const isExplicitEpisodeChange =
+          payload.type === 'SARUI_EPISODE_CHANGE' ||
+          payload.type === 'EPISODE_CHANGE' ||
+          payload.event === 'episode_change';
+
+        if (isSeries && msgSeason && msgEpisode != null) {
+          if (
+            isExplicitEpisodeChange ||
+            msgSeason !== activeSeasonRef.current ||
+            msgEpisode !== activeEpisodeRef.current
+          ) {
+            handleEpisodeSwitch(msgSeason, msgEpisode);
+          }
+        }
+
+        if (isExplicitEpisodeChange) return;
 
         const current =
           payload.currentTime ??
@@ -356,8 +459,8 @@ const Modal: React.FC<ModalProps> = ({
               tmdbId: String(tmdbId),
               mediaType: isSeries ? 'tv' : 'movie',
               title,
-              season: season ? String(season) : undefined,
-              episode: episode != null ? Number(episode) : undefined,
+              season: activeSeasonRef.current,
+              episode: activeEpisodeRef.current,
               posterPath,
               backdropPath,
               progressSeconds: Math.floor(current),
@@ -392,7 +495,7 @@ const Modal: React.FC<ModalProps> = ({
         flushServerProgress(latestProgressRef.current, latestDurationRef.current);
       }
     };
-  }, [isOpen, isTrailer, tmdbId, isSeries, season, episode, title, posterPath, backdropPath, flushServerProgress]);
+  }, [isOpen, isTrailer, tmdbId, isSeries, title, posterPath, backdropPath, user, activeServer.id, flushServerProgress]);
 
   const requestClose = () => {
     if (latestProgressRef.current && latestProgressRef.current > 0) {
@@ -472,8 +575,8 @@ const Modal: React.FC<ModalProps> = ({
           <p className="mt-0.5 text-[12px] text-white/40">
             {isTrailer
               ? 'Trailer'
-              : isSeries && season && episode != null
-                ? `Season ${season} · Episode ${episode}`
+              : isSeries && activeSeason && activeEpisode != null
+                ? `Season ${activeSeason} · Episode ${activeEpisode}`
                 : 'Now watching'}
           </p>
         </div>
@@ -486,7 +589,7 @@ const Modal: React.FC<ModalProps> = ({
         <div className="relative aspect-video w-full max-h-[calc(100dvh-176px)] overflow-hidden bg-black sm:max-h-[min(72dvh,760px)]">
           {resumeNotice && resumeNotice.visible && user && (
             <div className="absolute left-3 top-3 z-30 flex items-center gap-2 rounded-xl border border-white/15 bg-black/85 px-3 py-1.5 text-[11px] font-medium text-white shadow-xl backdrop-blur-md sm:px-3.5 sm:py-2 sm:text-xs">
-              <span>Melanjutkan dari {formatProgressTime(resumeNotice.seconds)}</span>
+              <span>Resuming from {formatProgressTime(resumeNotice.seconds)}</span>
               <span className="text-white/30">•</span>
               <button
                 type="button"
@@ -498,13 +601,13 @@ const Modal: React.FC<ModalProps> = ({
                 }}
                 className="cursor-pointer text-rose-400 underline underline-offset-2 transition-colors hover:text-rose-300"
               >
-                Mulai dari awal
+                Start from beginning
               </button>
               <button
                 type="button"
                 onClick={() => setResumeNotice(null)}
                 className="ml-1 cursor-pointer text-white/50 hover:text-white"
-                aria-label="Tutup pemberitahuan"
+                aria-label="Dismiss notice"
               >
                 <X size={13} />
               </button>
@@ -552,7 +655,7 @@ const Modal: React.FC<ModalProps> = ({
                 <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-[#070707]" role="status" aria-label="Loading video">
                   <LoaderCircle className="h-7 w-7 animate-spin text-white/75" />
                   {authorizingStream && (
-                    <span className="text-xs text-white/50">Memverifikasi akses stream...</span>
+                    <span className="text-xs text-white/50">Verifying stream access...</span>
                   )}
                 </div>
               )}
@@ -565,7 +668,7 @@ const Modal: React.FC<ModalProps> = ({
                   <p className="max-w-xs text-[13px] leading-6 text-white/45">
                     {isTrailer
                       ? 'Trailer is not yet available for this title.'
-                      : 'Coba muat ulang atau pilih server lain.'}
+                      : 'Try reloading or select a different server.'}
                   </p>
                   {!isTrailer && (
                     <button
@@ -573,7 +676,7 @@ const Modal: React.FC<ModalProps> = ({
                       onClick={reloadPlayer}
                       className="mt-2 border-b border-white/40 pb-1 text-[13px] text-white/85 hover:border-white"
                     >
-                      Coba lagi
+                      Try again
                     </button>
                   )}
                 </div>
@@ -629,17 +732,17 @@ const Modal: React.FC<ModalProps> = ({
                   ) : (
                     <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-300">
                       <UserCheck size={12} className="text-emerald-400" />
-                      @{user.username} · {remainingSeconds !== null ? formatDuration(remainingSeconds) : 'Aktif'}
+                      @{user.username} · {remainingSeconds !== null ? formatDuration(remainingSeconds) : 'Active'}
                     </span>
                   )}
                   <button
                     type="button"
                     onClick={() => void logout()}
                     className="inline-flex items-center gap-1 text-[11px] text-zinc-400 hover:text-white"
-                    title="Keluar dari akun"
+                    title="Sign out"
                   >
                     <LogOut size={12} />
-                    <span>Keluar</span>
+                    <span>Sign Out</span>
                   </button>
                 </div>
               )}

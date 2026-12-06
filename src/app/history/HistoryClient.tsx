@@ -80,10 +80,10 @@ export default function HistoryClient() {
               {user ? (
                 <span className="inline-flex items-center gap-1.5">
                   <Cloud size={13} className="text-emerald-500" />
-                  Tersinkronisasi otomatis ke akun <span className="font-mono font-medium text-zinc-700 dark:text-zinc-200">@{user.username}</span>
+                  Automatically synced to <span className="font-mono font-medium text-zinc-700 dark:text-zinc-200">@{user.username}</span>
                 </span>
               ) : (
-                'Riwayat tontonan tersimpan di browser ini. Masuk untuk menyinkronkan ke akun Anda.'
+                'Watch history is saved locally in this browser. Sign in to sync across devices.'
               )}
             </p>
           </div>

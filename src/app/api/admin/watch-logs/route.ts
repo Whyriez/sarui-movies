@@ -17,11 +17,17 @@ export async function GET(req: NextRequest) {
     const offset = (page - 1) * limit;
 
     const search = (searchParams.get('search') || '').trim();
+    const username = (searchParams.get('username') || 'all').trim();
     const mediaType = searchParams.get('mediaType') || 'all';
     const days = searchParams.get('days') || '7';
 
     const where: string[] = [];
     const params: unknown[] = [];
+
+    if (username && username !== 'all') {
+      where.push('username = ?');
+      params.push(username);
+    }
 
     if (search) {
       where.push('(username LIKE ? OR title LIKE ? OR ip_address LIKE ? OR tmdb_id LIKE ?)');

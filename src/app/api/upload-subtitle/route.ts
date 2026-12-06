@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
         ipAddress: ip,
         userAgent: ua,
         path: req.nextUrl.pathname,
-        detail: `Percobaan upload subtitle tanpa login (${session.reason})`,
+        detail: `Attempted subtitle upload without signing in (${session.reason})`,
       });
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }

@@ -18,7 +18,7 @@ export async function GET(req: NextRequest) {
       ipAddress: ip,
       userAgent: ua,
       path: req.nextUrl.pathname,
-      detail: `Percobaan generate embed-token tanpa login (${session.reason})`,
+      detail: `Attempted to generate embed-token without signing in (${session.reason})`,
     });
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }

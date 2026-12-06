@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
         ipAddress: ip,
         userAgent: ua,
         path,
-        detail: `Akses /api/watch/progress tanpa sesi valid (${session.reason})`,
+        detail: `Called /api/watch/progress without a valid session (${session.reason})`,
       });
       return NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
     }

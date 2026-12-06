@@ -269,13 +269,13 @@ function NavbarContent() {
                         @{user.username} · {user.role === 'admin' ? 'Admin' : 'Member'}
                       </p>
                       <p className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">
-                        Masa aktif:{' '}
+                        Access:{' '}
                         <span className="font-medium text-zinc-800 dark:text-zinc-200">
                           {user.expiresAt
                             ? remainingSeconds !== null && remainingSeconds > 0
                               ? formatDuration(remainingSeconds)
-                              : 'Kadaluarsa'
-                            : 'Permanen'}
+                              : 'Expired'
+                            : 'Permanent'}
                         </span>
                       </p>
                     </div>
@@ -302,7 +302,7 @@ function NavbarContent() {
                         className="flex w-full items-center gap-2 px-2.5 py-2 text-left text-[13px] text-rose-600 transition-colors hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/10"
                       >
                         <LogOut size={15} />
-                        <span>Keluar</span>
+                        <span>Sign Out</span>
                       </button>
                     </div>
                   </div>
@@ -312,11 +312,11 @@ function NavbarContent() {
               <button
                 type="button"
                 onClick={() => openLoginModal()}
-                aria-label="Masuk ke akun"
+                aria-label="Sign in to account"
                 className="inline-flex h-9 min-w-9 items-center justify-center gap-2 border border-rose-500/40 bg-rose-600 px-3 text-[12px] font-semibold text-white transition-colors hover:bg-rose-500"
               >
                 <LogIn size={15} strokeWidth={1.8} />
-                <span className="hidden sm:inline">Masuk</span>
+                <span className="hidden sm:inline">Sign In</span>
               </button>
             )
           )}

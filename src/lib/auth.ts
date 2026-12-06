@@ -204,7 +204,7 @@ export async function getSessionFromToken(
       ipAddress: currentIp,
       userAgent: context?.userAgent,
       path: context?.path || 'session_check',
-      detail: `Sesi berpindah IP dari ${sessionIp} ke ${currentIp}`,
+      detail: `Session IP changed from ${sessionIp} to ${currentIp}`,
     });
     await pool.query(
       `UPDATE user_sessions SET ip_address = ?, last_seen_at = UTC_TIMESTAMP() WHERE id = ?`,
@@ -269,7 +269,7 @@ export async function requireAdminSession(
       ipAddress: ip,
       userAgent: ua,
       path,
-      detail: `Percobaan akses endpoint admin tanpa sesi valid (${session.reason})`,
+      detail: `Attempted admin endpoint access without a valid session (${session.reason})`,
     });
     return {
       ok: false,
@@ -290,7 +290,7 @@ export async function requireAdminSession(
       ipAddress: ip,
       userAgent: ua,
       path,
-      detail: `User non-admin (${session.user.username}) mencoba mengakses endpoint admin`,
+      detail: `Non-admin user (${session.user.username}) attempted to access admin endpoint`,
     });
     return {
       ok: false,

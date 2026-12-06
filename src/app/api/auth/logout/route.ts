@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
       ipAddress: ip,
       userAgent: ua,
       path: req.nextUrl.pathname,
-      detail: 'User keluar dari sesi',
+      detail: 'User signed out',
     });
   }
 

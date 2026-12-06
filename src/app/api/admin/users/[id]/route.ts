@@ -30,7 +30,7 @@ export async function PATCH(
     );
 
     if (rows.length === 0) {
-      return NextResponse.json({ error: 'User tidak ditemukan.' }, { status: 404 });
+      return NextResponse.json({ error: 'User not found.' }, { status: 404 });
     }
 
     const target = rows[0];
@@ -50,9 +50,9 @@ export async function PATCH(
         ipAddress: ip,
         userAgent: ua,
         path: req.nextUrl.pathname,
-        detail: `Admin mencabut semua sesi aktif untuk user "${target.username}"`,
+        detail: `Admin revoked all active sessions for user "${target.username}"`,
       });
-      return NextResponse.json({ message: `Semua sesi aktif ${target.username} telah dicabut.` });
+      return NextResponse.json({ message: `All active sessions for ${target.username} have been revoked.` });
     }
 
     const updates: string[] = [];
@@ -68,7 +68,7 @@ export async function PATCH(
     if (typeof body?.isActive === 'boolean') {
       if (targetId === adminCheck.user.id && body.isActive === false) {
         return NextResponse.json(
-          { error: 'Anda tidak dapat menonaktifkan akun admin Anda sendiri.' },
+          { error: 'You cannot disable your own admin account.' },
           { status: 400 }
         );
       }
@@ -101,7 +101,7 @@ export async function PATCH(
 
     if (typeof body?.password === 'string' && body.password.length > 0) {
       if (body.password.length < 6) {
-        return NextResponse.json({ error: 'Password baru minimal 6 karakter.' }, { status: 400 });
+        return NextResponse.json({ error: 'New password must be at least 6 characters.' }, { status: 400 });
       }
       updates.push('password_hash = ?');
       values.push(hashPassword(body.password));
@@ -124,7 +124,7 @@ export async function PATCH(
       } else {
         const nextExp = computeExpiryDate(body.durationPreset, body.expiresAt ?? null);
         if (!nextExp) {
-          return NextResponse.json({ error: 'Tanggal expired tidak valid.' }, { status: 400 });
+          return NextResponse.json({ error: 'Invalid expiration date.' }, { status: 400 });
         }
         updates.push('expires_at = ?');
         values.push(formatDateForMysql(nextExp));
@@ -137,7 +137,7 @@ export async function PATCH(
       } else {
         const parsed = new Date(String(body.expiresAt));
         if (Number.isNaN(parsed.getTime())) {
-          return NextResponse.json({ error: 'Format expiresAt tidak valid.' }, { status: 400 });
+          return NextResponse.json({ error: 'Invalid expiresAt format.' }, { status: 400 });
         }
         updates.push('expires_at = ?');
         values.push(formatDateForMysql(parsed));
@@ -146,7 +146,7 @@ export async function PATCH(
     }
 
     if (updates.length === 0) {
-      return NextResponse.json({ error: 'Tidak ada perubahan yang dikirim.' }, { status: 400 });
+      return NextResponse.json({ error: 'No changes provided.' }, { status: 400 });
     }
 
     values.push(targetId);
@@ -161,13 +161,13 @@ export async function PATCH(
       ipAddress: ip,
       userAgent: ua,
       path: req.nextUrl.pathname,
-      detail: `Admin mengubah user "${target.username}": ${changes.join(', ')}`,
+      detail: `Admin updated user "${target.username}": ${changes.join(', ')}`,
     });
 
-    return NextResponse.json({ message: `Data user ${target.username} berhasil diperbarui.` });
+    return NextResponse.json({ message: `User ${target.username} updated successfully.` });
   } catch (err) {
     console.error('[api/admin/users PATCH] Error:', err);
-    return NextResponse.json({ error: 'Gagal memperbarui user.' }, { status: 500 });
+    return NextResponse.json({ error: 'Failed to update user.' }, { status: 500 });
   }
 }
 
@@ -185,7 +185,7 @@ export async function DELETE(
 
   if (targetId === adminCheck.user.id) {
     return NextResponse.json(
-      { error: 'Anda tidak dapat menghapus akun admin yang sedang digunakan.' },
+      { error: 'You cannot delete the admin account currently in use.' },
       { status: 400 }
     );
   }
@@ -201,14 +201,14 @@ export async function DELETE(
     );
 
     if (rows.length === 0) {
-      return NextResponse.json({ error: 'User tidak ditemukan.' }, { status: 404 });
+      return NextResponse.json({ error: 'User not found.' }, { status: 404 });
     }
 
     const targetUsername = String(rows[0].username);
     const envAdminUsername = normalizeUsername(process.env.ADMIN_USERNAME || 'admin') || 'admin';
     if (targetUsername === envAdminUsername) {
       return NextResponse.json(
-        { error: 'Akun admin utama dari environment (.env) tidak dapat dihapus.' },
+        { error: 'The primary env-initialized admin account cannot be deleted.' },
         { status: 400 }
       );
     }
@@ -224,12 +224,12 @@ export async function DELETE(
       ipAddress: ip,
       userAgent: ua,
       path: req.nextUrl.pathname,
-      detail: `Admin menghapus user "${targetUsername}" (id=${targetId})`,
+      detail: `Admin deleted user "${targetUsername}" (id=${targetId})`,
     });
 
-    return NextResponse.json({ message: `User ${targetUsername} berhasil dihapus.` });
+    return NextResponse.json({ message: `User ${targetUsername} deleted successfully.` });
   } catch (err) {
     console.error('[api/admin/users DELETE] Error:', err);
-    return NextResponse.json({ error: 'Gagal menghapus user.' }, { status: 500 });
+    return NextResponse.json({ error: 'Failed to delete user.' }, { status: 500 });
   }
 }

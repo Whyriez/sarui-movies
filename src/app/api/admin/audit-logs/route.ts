@@ -19,6 +19,7 @@ export async function GET(req: NextRequest) {
     const anomaliesOnly = searchParams.get('anomaliesOnly') === '1';
     const severity = searchParams.get('severity') || 'all';
     const eventType = (searchParams.get('eventType') || 'all').trim();
+    const username = (searchParams.get('username') || 'all').trim();
     const search = (searchParams.get('search') || '').trim();
     const days = searchParams.get('days') || '7';
 
@@ -27,6 +28,13 @@ export async function GET(req: NextRequest) {
 
     if (anomaliesOnly) {
       where.push('is_anomaly = 1');
+    }
+
+    if (username === '__guest__') {
+      where.push('username IS NULL');
+    } else if (username && username !== 'all') {
+      where.push('username = ?');
+      params.push(username);
     }
 
     if (severity === 'info' || severity === 'warn' || severity === 'critical') {

@@ -110,14 +110,14 @@ export async function POST(req: NextRequest) {
 
     if (!username) {
       return NextResponse.json(
-        { error: 'Username harus 3-64 karakter (huruf kecil, angka, titik, underscore, atau strip).' },
+        { error: 'Username must be 3-64 characters (lowercase letters, numbers, dots, underscores, or hyphens).' },
         { status: 400 }
       );
     }
 
     if (password.length < 6) {
       return NextResponse.json(
-        { error: 'Password minimal 6 karakter.' },
+        { error: 'Password must be at least 6 characters.' },
         { status: 400 }
       );
     }
@@ -127,7 +127,7 @@ export async function POST(req: NextRequest) {
       expiresDate = computeExpiryDate(durationPreset, customExpiresAt);
       if (!expiresDate) {
         return NextResponse.json(
-          { error: 'Tanggal kedaluwarsa tidak valid.' },
+          { error: 'Invalid expiration date.' },
           { status: 400 }
         );
       }
@@ -141,7 +141,7 @@ export async function POST(req: NextRequest) {
 
     if (existing.length > 0) {
       return NextResponse.json(
-        { error: `Username "${username}" sudah terdaftar.` },
+        { error: `Username "${username}" is already registered.` },
         { status: 409 }
       );
     }
@@ -164,7 +164,7 @@ export async function POST(req: NextRequest) {
       ipAddress: ip,
       userAgent: ua,
       path: req.nextUrl.pathname,
-      detail: `Admin membuat user "${username}" (role=${role}, expired=${expiresDate ? expiresDate.toISOString() : 'permanent'}, maxDevices=${maxDevices})`,
+      detail: `Admin created user "${username}" (role=${role}, expires=${expiresDate ? expiresDate.toISOString() : 'permanent'}, maxDevices=${maxDevices})`,
     });
 
     return NextResponse.json(
@@ -180,12 +180,12 @@ export async function POST(req: NextRequest) {
           maxDevices,
           note,
         },
-        message: `Akun ${username} berhasil dibuat.`,
+        message: `Account ${username} created successfully.`,
       },
       { status: 201 }
     );
   } catch (err) {
     console.error('[api/admin/users POST] Error:', err);
-    return NextResponse.json({ error: 'Gagal membuat akun user.' }, { status: 500 });
+    return NextResponse.json({ error: 'Failed to create user account.' }, { status: 500 });
   }
 }

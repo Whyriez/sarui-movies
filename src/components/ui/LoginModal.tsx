@@ -95,7 +95,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
 
     const cleanUser = username.trim();
     if (!cleanUser || !password) {
-      setFeedback({ kind: 'error', message: 'Masukkan username dan password Anda.' });
+      setFeedback({ kind: 'error', message: 'Please enter your username and password.' });
       return;
     }
 
@@ -116,18 +116,18 @@ export const LoginModal: React.FC<LoginModalProps> = ({
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data?.authenticated || !data?.user) {
-        throw new Error(data?.message || 'Username atau password tidak valid.');
+        throw new Error(data?.message || 'Invalid username or password.');
       }
 
       if (controller.signal.aborted) return;
-      setFeedback({ kind: 'success', message: data.message || 'Login berhasil.' });
+      setFeedback({ kind: 'success', message: data.message || 'Signed in successfully.' });
       setPassword('');
       onSuccess?.(data.user as AuthUser);
     } catch (err) {
       if (controller.signal.aborted) return;
       setFeedback({
         kind: 'error',
-        message: err instanceof Error ? err.message : 'Gagal terhubung ke server.',
+        message: err instanceof Error ? err.message : 'Unable to connect to the server.',
       });
     } finally {
       if (requestRef.current === controller) {
@@ -179,10 +179,10 @@ export const LoginModal: React.FC<LoginModalProps> = ({
           id={headingId}
           className="text-2xl font-bold leading-tight tracking-tight text-zinc-950 dark:text-white sm:text-[26px]"
         >
-          Masuk untuk Menonton
+          Sign In to Watch
         </h2>
         <p className="mt-2 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400 sm:text-[13px]">
-          Streaming hanya tersedia untuk akun yang telah didaftarkan dan diotorisasi oleh Admin.
+          Streaming is only available for accounts created and authorized by the Administrator.
         </p>
       </header>
 
@@ -241,7 +241,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                 if (feedback?.kind === 'error') setFeedback(null);
               }}
               disabled={busy}
-              placeholder="Masukkan password..."
+              placeholder="Enter password..."
               autoComplete="current-password"
               spellCheck={false}
               className={`h-11 w-full rounded-lg border py-2 pl-10 pr-11 text-sm outline-none transition-colors focus:border-rose-500 focus:ring-1 focus:ring-rose-500/20 disabled:opacity-50 ${
@@ -268,7 +268,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
           className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-rose-600 px-4 text-sm font-semibold text-white shadow-md shadow-rose-600/20 transition-all hover:bg-rose-500 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
         >
           {busy && <LoaderCircle size={16} className="animate-spin" aria-hidden="true" />}
-          {busy ? 'Memverifikasi...' : 'Masuk'}
+          {busy ? 'Verifying...' : 'Sign In'}
         </button>
       </form>
 
@@ -292,7 +292,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
       )}
 
       <p className="mt-5 border-t border-zinc-200 pt-4 text-[11px] leading-relaxed text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
-        Belum memiliki akun atau masa aktif habis? Hubungi administrator untuk pembuatan atau perpanjangan akun.
+        Don&apos;t have an account or your access has expired? Contact the administrator for access or renewal.
       </p>
     </div>
   );

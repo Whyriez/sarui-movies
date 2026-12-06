@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
     const username = normalizeUsername(rawUsername);
     if (!username || !password) {
       return NextResponse.json(
-        { authenticated: false, message: 'Username dan password wajib diisi.' },
+        { authenticated: false, message: 'Username and password are required.' },
         { status: 400 }
       );
     }
@@ -45,12 +45,12 @@ export async function POST(req: NextRequest) {
         ipAddress: ip,
         userAgent: ua,
         path,
-        detail: `IP diblokir sementara (${recentFailures} percobaan login gagal dalam 15 menit)`,
+        detail: `IP temporarily blocked (${recentFailures} failed login attempts within 15 minutes)`,
       });
       return NextResponse.json(
         {
           authenticated: false,
-          message: 'Terlalu banyak percobaan login gagal. Coba lagi dalam 15 menit.',
+          message: 'Too many failed login attempts. Please try again in 15 minutes.',
         },
         { status: 429 }
       );
@@ -74,10 +74,10 @@ export async function POST(req: NextRequest) {
         ipAddress: ip,
         userAgent: ua,
         path,
-        detail: `Percobaan login dengan username tidak terdaftar: ${username}`,
+        detail: `Login attempt with unregistered username: ${username}`,
       });
       return NextResponse.json(
-        { authenticated: false, message: 'Username atau password salah.' },
+        { authenticated: false, message: 'Invalid username or password.' },
         { status: 401 }
       );
     }
@@ -94,10 +94,10 @@ export async function POST(req: NextRequest) {
         ipAddress: ip,
         userAgent: ua,
         path,
-        detail: `Password salah untuk user ${row.username}`,
+        detail: `Invalid password for user ${row.username}`,
       });
       return NextResponse.json(
-        { authenticated: false, message: 'Username atau password salah.' },
+        { authenticated: false, message: 'Invalid username or password.' },
         { status: 401 }
       );
     }
@@ -112,10 +112,10 @@ export async function POST(req: NextRequest) {
         ipAddress: ip,
         userAgent: ua,
         path,
-        detail: `Akun nonaktif mencoba login: ${row.username}`,
+        detail: `Disabled account attempted login: ${row.username}`,
       });
       return NextResponse.json(
-        { authenticated: false, message: 'Akun Anda sedang dinonaktifkan oleh admin.' },
+        { authenticated: false, message: 'Your account has been disabled by an administrator.' },
         { status: 403 }
       );
     }
@@ -131,12 +131,12 @@ export async function POST(req: NextRequest) {
         ipAddress: ip,
         userAgent: ua,
         path,
-        detail: `Akun kadaluarsa mencoba login: ${row.username} (expired: ${expiresAtIso})`,
+        detail: `Expired account attempted login: ${row.username} (expired: ${expiresAtIso})`,
       });
       return NextResponse.json(
         {
           authenticated: false,
-          message: 'Masa aktif akun Anda telah berakhir. Hubungi admin untuk perpanjangan.',
+          message: 'Your account has expired. Please contact an administrator to renew.',
         },
         { status: 403 }
       );
@@ -169,20 +169,20 @@ export async function POST(req: NextRequest) {
       ipAddress: ip,
       userAgent: ua,
       path,
-      detail: `Login berhasil (${user.role})`,
+      detail: `Signed in successfully (${user.role})`,
     });
 
     const res = NextResponse.json({
       authenticated: true,
       user,
-      message: 'Login berhasil.',
+      message: 'Signed in successfully.',
     });
     setSessionCookie(res, rawToken, expiresAt);
     return res;
   } catch (err) {
     console.error('[api/auth/login] Error:', err);
     return NextResponse.json(
-      { authenticated: false, message: 'Gagal memproses login. Periksa koneksi database.' },
+      { authenticated: false, message: 'Unable to process sign-in. Please check database connection.' },
       { status: 500 }
     );
   }

@@ -156,7 +156,7 @@ export async function detectAccountSharing(
         ipAddress: currentIp,
         userAgent,
         path,
-        detail: `Akun ${username} terdeteksi aktif di ${distinctIps.length} IP berbeda dalam 60 menit (batas max_devices=${maxDevices}): ${distinctIps.join(', ')}`,
+        detail: `Account ${username} detected active on ${distinctIps.length} distinct IPs within 60 minutes (max_devices=${maxDevices}): ${distinctIps.join(', ')}`,
       });
     }
 

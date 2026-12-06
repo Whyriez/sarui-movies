@@ -26,9 +26,9 @@ export function formatDuration(seconds: number): string {
 }
 
 export function formatRemainingExpiry(expiresAt: string | null | undefined): string {
-  if (!expiresAt) return 'Permanen';
+  if (!expiresAt) return 'Permanent';
   const sec = getRemainingSecondsFromIso(expiresAt);
-  if (sec === null) return 'Permanen';
-  if (sec <= 0) return 'Kadaluarsa';
+  if (sec === null) return 'Permanent';
+  if (sec <= 0) return 'Expired';
   return formatDuration(sec);
 }

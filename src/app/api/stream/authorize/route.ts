@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
         ipAddress: ip,
         userAgent: ua,
         path,
-        detail: `Percobaan memutar tanpa sesi valid (${session.reason}) untuk ${mediaType} ${tmdbId || '-'} "${title || '-'}"`,
+        detail: `Unauthorized playback attempt (${session.reason}) for ${mediaType} ${tmdbId || '-'} "${title || '-'}"`,
       });
       const res = NextResponse.json(
         {
@@ -51,10 +51,10 @@ export async function POST(req: NextRequest) {
           reason: session.reason,
           message:
             session.reason === 'expired'
-              ? 'Masa aktif akun berakhir. Silakan login kembali atau hubungi admin.'
+              ? 'Your account has expired. Please sign in again or contact an administrator.'
               : session.reason === 'disabled'
-              ? 'Akun Anda dinonaktifkan oleh admin.'
-              : 'Silakan login terlebih dahulu untuk menonton.',
+              ? 'Your account has been disabled by an administrator.'
+              : 'Please sign in to watch this title.',
         },
         { status: 401 }
       );
@@ -64,7 +64,7 @@ export async function POST(req: NextRequest) {
 
     if (!tmdbId) {
       return NextResponse.json(
-        { authorized: false, message: 'Parameter tmdbId wajib diisi.' },
+        { authorized: false, message: 'tmdbId is required.' },
         { status: 400 }
       );
     }
@@ -112,7 +112,7 @@ export async function POST(req: NextRequest) {
       ipAddress: ip,
       userAgent: ua,
       path,
-      detail: `Putar ${mediaType.toUpperCase()} "${title || tmdbId}" (${tmdbId}${mediaType === 'tv' && season ? ` S${season}E${episode ?? 1}` : ''}) via ${server.id}`,
+      detail: `Played ${mediaType.toUpperCase()} "${title || tmdbId}" (${tmdbId}${mediaType === 'tv' && season ? ` S${season}E${episode ?? 1}` : ''}) via ${server.id}`,
     });
 
     return NextResponse.json({
@@ -128,7 +128,7 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     console.error('[api/stream/authorize] Error:', err);
     return NextResponse.json(
-      { authorized: false, message: 'Gagal mengotorisasi pemutaran stream.' },
+      { authorized: false, message: 'Failed to authorize stream playback.' },
       { status: 500 }
     );
   }

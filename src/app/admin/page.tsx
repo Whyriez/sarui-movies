@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: 'Admin Dashboard',
-  description: 'Manajemen user, traffic monitor, log tontonan, dan deteksi anomali SaruiMov.',
+  description: 'User management, traffic monitoring, watch logs, and anomaly detection for SaruiMov.',
 };
 
 export default async function AdminPage() {
@@ -21,7 +21,7 @@ export default async function AdminPage() {
     }
   } catch (err) {
     console.error('[admin/page] Failed to verify initial session:', err);
-    dbError = 'Koneksi database belum siap. Pastikan DATABASE_URL pada environment sudah benar.';
+    dbError = 'Database connection is not ready. Please check DATABASE_URL in your environment.';
   }
 
   return <AdminDashboardClient initialUser={initialUser} initialDbError={dbError} />;

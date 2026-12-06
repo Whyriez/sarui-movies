@@ -7,7 +7,7 @@ import Poster from '@/components/ui/Poster';
 import Image from 'next/image';
 import { Seasons } from '@/interface/Tv';
 import { getOverviewText } from '@/lib/tmdb-policy';
-import { getWatchItem, type WatchHistoryItem } from '@/lib/watchHistory';
+import { getWatchItem, WATCH_HISTORY_EVENT, type WatchHistoryItem } from '@/lib/watchHistory';
 
 const DetailTv = ({ tvDetails, seasons, trailerKey }: { tvDetails: TvDetails; seasons: Seasons[]; trailerKey: string | null }) => {
     const { id: tmdbId } = useParams();
@@ -18,9 +18,15 @@ const DetailTv = ({ tvDetails, seasons, trailerKey }: { tvDetails: TvDetails; se
     const tmdbIdString = typeof tmdbId === 'string' ? tmdbId : '';
 
     useEffect(() => {
-        if (tmdbIdString) {
-            setHistoryItem(getWatchItem(tmdbIdString, 'tv'));
-        }
+        if (!tmdbIdString) return;
+        const refresh = () => setHistoryItem(getWatchItem(tmdbIdString, 'tv'));
+        refresh();
+        window.addEventListener(WATCH_HISTORY_EVENT, refresh);
+        window.addEventListener('storage', refresh);
+        return () => {
+            window.removeEventListener(WATCH_HISTORY_EVENT, refresh);
+            window.removeEventListener('storage', refresh);
+        };
     }, [tmdbIdString]);
 
     const handleShowModal = (contentType: 'play' | 'trailer') => {
