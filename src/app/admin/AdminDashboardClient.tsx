@@ -1472,6 +1472,8 @@ export function AdminDashboardClient({
               <option value="login_disabled">login_disabled</option>
               <option value="login_expired">login_expired</option>
               <option value="login_success">login_success</option>
+              <option value="password_changed">password_changed</option>
+              <option value="password_change_failed">password_change_failed</option>
               <option value="watch_authorized">watch_authorized</option>
               <option value="page_visit">page_visit</option>
             </select>

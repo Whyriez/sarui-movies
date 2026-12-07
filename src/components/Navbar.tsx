@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   ChevronDown,
   Clock,
+  KeyRound,
   LogIn,
   LogOut,
   Menu,
@@ -55,7 +56,7 @@ function NavbarContent() {
   const searchParams = useSearchParams();
   const headerRef = useRef<HTMLElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const { user, loading, logout, openLoginModal } = useAuth();
+  const { user, loading, logout, openLoginModal, openChangePasswordModal } = useAuth();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [openMenu, setOpenMenu] = useState<MenuName>(null);
@@ -297,6 +298,18 @@ function NavbarContent() {
                         role="menuitem"
                         onClick={() => {
                           setOpenMenu(null);
+                          openChangePasswordModal();
+                        }}
+                        className="flex w-full items-center gap-2 px-2.5 py-2 text-left text-[13px] font-medium text-zinc-700 transition-colors hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-white/[0.06]"
+                      >
+                        <KeyRound size={15} className="text-zinc-500 dark:text-zinc-400" />
+                        <span>Change Password</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setOpenMenu(null);
                           void logout();
                         }}
                         className="flex w-full items-center gap-2 px-2.5 py-2 text-left text-[13px] text-rose-600 transition-colors hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/10"
@@ -356,6 +369,32 @@ function NavbarContent() {
               <ShieldCheck size={16} />
               <span>Admin Dashboard</span>
             </Link>
+          )}
+          {user && (
+            <div className="mt-1 space-y-1 border-b border-zinc-200 pb-3 dark:border-white/10">
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileOpen(false);
+                  openChangePasswordModal();
+                }}
+                className="flex w-full items-center gap-2 py-2 text-left text-sm font-medium text-zinc-700 dark:text-zinc-200"
+              >
+                <KeyRound size={16} />
+                <span>Change Password</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileOpen(false);
+                  void logout();
+                }}
+                className="flex w-full items-center gap-2 py-2 text-left text-sm font-medium text-rose-600 dark:text-rose-400"
+              >
+                <LogOut size={16} />
+                <span>Sign Out</span>
+              </button>
+            </div>
           )}
           <div className="mt-5 grid grid-cols-2 gap-6">
             <div>

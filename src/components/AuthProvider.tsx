@@ -4,6 +4,7 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import { usePathname } from 'next/navigation';
 import type { AuthUser } from './ui/AuthUserTypes';
 import { LoginModal } from './ui/LoginModal';
+import { ChangePasswordModal } from './ui/ChangePasswordModal';
 import { clearWatchHistory, syncWatchHistoryWithServer } from '@/lib/watchHistory';
 
 interface AuthContextValue {
@@ -16,6 +17,9 @@ interface AuthContextValue {
   loginModalOpen: boolean;
   openLoginModal: (message?: string | null) => void;
   closeLoginModal: () => void;
+  changePasswordModalOpen: boolean;
+  openChangePasswordModal: () => void;
+  closeChangePasswordModal: () => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -49,6 +53,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [syncingHistory, setSyncingHistory] = useState(false);
   const [loginModalOpen, setLoginModalOpen] = useState(false);
   const [loginMessage, setLoginMessage] = useState<string | null>(null);
+  const [changePasswordModalOpen, setChangePasswordModalOpen] = useState(false);
 
   const syncWatchHistoryNow = useCallback(async () => {
     setSyncingHistory(true);
@@ -114,6 +119,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setLoginMessage(null);
   }, []);
 
+  const openChangePasswordModal = useCallback(() => {
+    setChangePasswordModalOpen(true);
+  }, []);
+
+  const closeChangePasswordModal = useCallback(() => {
+    setChangePasswordModalOpen(false);
+  }, []);
+
   return (
     <AuthContext.Provider
       value={{
@@ -126,6 +139,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         loginModalOpen,
         openLoginModal,
         closeLoginModal,
+        changePasswordModalOpen,
+        openChangePasswordModal,
+        closeChangePasswordModal,
       }}
     >
       <TrafficTracker />
@@ -142,6 +158,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           broadcastSync();
         }}
       />
+      {user && (
+        <ChangePasswordModal
+          isOpen={changePasswordModalOpen}
+          onClose={closeChangePasswordModal}
+        />
+      )}
     </AuthContext.Provider>
   );
 }
