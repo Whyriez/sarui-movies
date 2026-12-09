@@ -40,6 +40,8 @@ export interface ModalProps {
 
 const trimSlash = (value: string) => value.replace(/\/+$/, '');
 
+const FALLBACK_SERVER_PRIORITY = ['server5', 'server7', 'server4', 'server3', 'server6'];
+
 const controlButton =
   'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-white/55 transition-colors hover:bg-white/[0.07] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 disabled:cursor-not-allowed disabled:opacity-30';
 
@@ -61,6 +63,14 @@ const Modal: React.FC<ModalProps> = ({
   const { user, loading: authLoading, refreshAuth, logout } = useAuth();
 
   const [selectedServer, setSelectedServer] = useState('server1');
+  const selectedServerRef = useRef(selectedServer);
+  selectedServerRef.current = selectedServer;
+  const failedServersRef = useRef<Set<string>>(new Set());
+  const [fallbackNotice, setFallbackNotice] = useState<{
+    fromLabel: string;
+    toLabel: string;
+    visible: boolean;
+  } | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [hasFrameError, setHasFrameError] = useState(false);
@@ -171,6 +181,9 @@ const Modal: React.FC<ModalProps> = ({
 
   useEffect(() => {
     setSelectedServer('server1');
+    selectedServerRef.current = 'server1';
+    failedServersRef.current = new Set();
+    setFallbackNotice(null);
     setSubtitleUrl(null);
     setSubtitleFileName('');
     setShowSubPanel(false);
@@ -337,6 +350,51 @@ const Modal: React.FC<ModalProps> = ({
     return () => clearTimeout(timer);
   }, [resumeNotice?.visible]);
 
+  // Auto-dismiss server failover notice after 10 seconds
+  useEffect(() => {
+    if (!fallbackNotice?.visible) return;
+    const timer = setTimeout(() => {
+      setFallbackNotice((prev) => (prev ? { ...prev, visible: false } : null));
+    }, 10000);
+    return () => clearTimeout(timer);
+  }, [fallbackNotice?.visible]);
+
+  const switchToBackupServer = useCallback((failedId?: string) => {
+    const currentId = failedId || selectedServerRef.current;
+    failedServersRef.current.add(currentId);
+
+    const enabledById = new Map(
+      STREAM_SERVERS.filter((s) => !s.disabled).map((s) => [s.id, s])
+    );
+    const orderedCandidates = FALLBACK_SERVER_PRIORITY.map((id) => enabledById.get(id)).filter(
+      (s): s is (typeof STREAM_SERVERS)[number] => Boolean(s && s.id !== currentId)
+    );
+
+    if (orderedCandidates.length === 0) return;
+
+    let next = orderedCandidates.find((s) => !failedServersRef.current.has(s.id));
+    if (!next) {
+      failedServersRef.current = new Set([currentId]);
+      next = orderedCandidates[0];
+    }
+
+    if (latestProgressRef.current !== null && latestProgressRef.current > 5) {
+      setResumeStartTime(latestProgressRef.current);
+    }
+
+    const fromLabel =
+      STREAM_SERVERS.find((s) => s.id === currentId)?.label || currentId;
+
+    selectedServerRef.current = next.id;
+    setSelectedServer(next.id);
+    setShowSubPanel(false);
+    setFallbackNotice({
+      fromLabel,
+      toLabel: next.label,
+      visible: true,
+    });
+  }, []);
+
   // Listen for progress updates and in-embed episode changes from iframe postMessage
   useEffect(() => {
     if (!isOpen || isTrailer || !tmdbId) return;
@@ -411,6 +469,26 @@ const Modal: React.FC<ModalProps> = ({
           rawEpisode != null && Number.isFinite(Number(rawEpisode)) && Number(rawEpisode) > 0
             ? Math.floor(Number(rawEpisode))
             : undefined;
+
+        if (payload.type === 'SARUI_EMBED_UNAVAILABLE') {
+          if (selectedServerRef.current === 'server1' && !failedServersRef.current.has('server1')) {
+            switchToBackupServer('server1');
+          }
+          return;
+        }
+
+        if (payload.type === 'SARUI_SWITCH_SERVER_REQUEST') {
+          if (
+            isSeries &&
+            msgSeason &&
+            msgEpisode != null &&
+            (msgSeason !== activeSeasonRef.current || msgEpisode !== activeEpisodeRef.current)
+          ) {
+            handleEpisodeSwitch(msgSeason, msgEpisode);
+          }
+          switchToBackupServer();
+          return;
+        }
 
         const isExplicitEpisodeChange =
           payload.type === 'SARUI_EPISODE_CHANGE' ||
@@ -495,7 +573,7 @@ const Modal: React.FC<ModalProps> = ({
         flushServerProgress(latestProgressRef.current, latestDurationRef.current);
       }
     };
-  }, [isOpen, isTrailer, tmdbId, isSeries, title, posterPath, backdropPath, user, activeServer.id, flushServerProgress]);
+  }, [isOpen, isTrailer, tmdbId, isSeries, title, posterPath, backdropPath, user, activeServer.id, flushServerProgress, switchToBackupServer]);
 
   const requestClose = () => {
     if (latestProgressRef.current && latestProgressRef.current > 0) {
@@ -608,6 +686,30 @@ const Modal: React.FC<ModalProps> = ({
                 onClick={() => setResumeNotice(null)}
                 className="ml-1 cursor-pointer text-white/50 hover:text-white"
                 aria-label="Dismiss notice"
+              >
+                <X size={13} />
+              </button>
+            </div>
+          )}
+
+          {fallbackNotice && fallbackNotice.visible && user && (
+            <div className="absolute right-3 top-3 z-30 flex items-center gap-2 rounded-xl border border-amber-400/25 bg-black/85 px-3 py-1.5 text-[11px] font-medium text-white shadow-xl backdrop-blur-md sm:px-3.5 sm:py-2 sm:text-xs">
+              <span>
+                {fallbackNotice.fromLabel} unavailable — switched to {fallbackNotice.toLabel}
+              </span>
+              <span className="text-white/30">•</span>
+              <button
+                type="button"
+                onClick={() => switchToBackupServer()}
+                className="cursor-pointer text-amber-300 underline underline-offset-2 transition-colors hover:text-amber-200"
+              >
+                Try next server
+              </button>
+              <button
+                type="button"
+                onClick={() => setFallbackNotice(null)}
+                className="ml-1 cursor-pointer text-white/50 hover:text-white"
+                aria-label="Dismiss failover notice"
               >
                 <X size={13} />
               </button>
