@@ -18,8 +18,7 @@ export const STREAM_SERVERS: StreamServerMeta[] = [
   {
     id: 'server2',
     label: 'Server 2',
-    disabled: true,
-    referrerPolicy: 'no-referrer',
+    referrerPolicy: 'strict-origin-when-cross-origin',
   },
   {
     id: 'server3',

@@ -67,13 +67,22 @@ export function buildAuthorizedEmbedUrl(
         process.env.NEXT_PUBLIC_EMBED_SERVER2 ||
           'https://media-streaming-ecru.vercel.app'
       );
+      const path = seriesPath(
+        ctx,
+        `${base}/media/tmdb-movie-${ctx.tmdbId}-${formattedTitle}`,
+        `${base}/media/tmdb-tv-${ctx.tmdbId}-${formattedTitle}`
+      );
+      const query = new URLSearchParams();
+      if (ctx.isSeries && ctx.season && ctx.episode != null) {
+        query.set('s', ctx.season);
+        query.set('e', String(ctx.episode));
+      }
+      if (ctx.startTime && ctx.startTime > 5) {
+        query.set('t', String(Math.floor(ctx.startTime)));
+      }
       return {
         server,
-        embedUrl: seriesPath(
-          ctx,
-          `${base}/media/tmdb-movie-${ctx.tmdbId}-${formattedTitle}`,
-          `${base}/media/tmdb-tv-${ctx.tmdbId}-${formattedTitle}`
-        ),
+        embedUrl: query.size ? `${path}?${query.toString()}` : path,
       };
     }
 

@@ -40,7 +40,7 @@ export interface ModalProps {
 
 const trimSlash = (value: string) => value.replace(/\/+$/, '');
 
-const FALLBACK_SERVER_PRIORITY = ['server5', 'server7', 'server4', 'server3', 'server6'];
+const FALLBACK_SERVER_PRIORITY = ['server2', 'server5', 'server7', 'server4', 'server3', 'server6'];
 
 const controlButton =
   'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-white/55 transition-colors hover:bg-white/[0.07] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 disabled:cursor-not-allowed disabled:opacity-30';
