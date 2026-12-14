@@ -119,7 +119,7 @@ const Modal: React.FC<ModalProps> = ({
   const embedUrl = isTrailer ? trailerUrl : authorizedUrl;
 
   const sandbox = !isTrailer && restrictPopups && activeServer.supportsSandbox
-    ? 'allow-scripts allow-same-origin allow-forms allow-presentation'
+    ? 'allow-scripts allow-same-origin allow-forms allow-presentation allow-orientation-lock'
     : undefined;
 
   const flushServerProgress = useCallback(
