@@ -7,7 +7,15 @@ const ThemeToggle = () => {
 
   useEffect(() => {
     setMounted(true);
-    const savedTheme = localStorage.getItem('theme') as 'light' | 'dark' | null;
+    let savedTheme: 'light' | 'dark' | null = null;
+    try {
+      const raw = localStorage.getItem('theme');
+      if (raw === 'light' || raw === 'dark') {
+        savedTheme = raw;
+      }
+    } catch {
+      // Ignore storage access restrictions
+    }
     const initialTheme = savedTheme || 'dark';
     setTheme(initialTheme);
     document.documentElement.setAttribute('data-theme', initialTheme);
@@ -26,7 +34,11 @@ const ThemeToggle = () => {
     } else {
       document.documentElement.classList.remove('dark');
     }
-    localStorage.setItem('theme', nextTheme);
+    try {
+      localStorage.setItem('theme', nextTheme);
+    } catch {
+      // Ignore storage write errors
+    }
     setTheme(nextTheme);
   };
 

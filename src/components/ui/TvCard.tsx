@@ -8,8 +8,12 @@ interface TvCardProps {
 
 const TvCard: React.FC<TvCardProps> = ({ tv }) => {
     const releaseDate = tv.details?.release_date;
-    const releaseYear = releaseDate ? new Date(releaseDate).getFullYear() : null;
-    const rating = tv.details?.vote_average ? tv.details.vote_average.toFixed(1) : null;
+    const parsedYear = releaseDate ? new Date(releaseDate).getFullYear() : null;
+    const releaseYear = parsedYear != null && Number.isFinite(parsedYear) ? parsedYear : null;
+    const rating =
+        typeof tv.details?.vote_average === "number" && Number.isFinite(tv.details.vote_average)
+            ? tv.details.vote_average.toFixed(1)
+            : null;
     const detailHref = `/detail/tv/${tv.tmdb_id}`;
 
     return (

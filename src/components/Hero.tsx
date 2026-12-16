@@ -27,8 +27,8 @@ function Hero() {
             try {
                 const { movies: fetchedMovies, totalPages: fetchedTotalPages } = await fetchTrendingMovies(currentPage);
                 if (!active) return;
-                setMovies(fetchedMovies);
-                setTotalPages(fetchedTotalPages);
+                setMovies(Array.isArray(fetchedMovies) ? fetchedMovies : []);
+                setTotalPages(Number.isFinite(fetchedTotalPages) && fetchedTotalPages > 0 ? fetchedTotalPages : 1);
             } catch (error) {
                 if (!active) return;
                 setError('Failed to load catalog. Please check your internet connection.');
@@ -76,13 +76,18 @@ function Hero() {
         ? `${(process.env.NEXT_PUBLIC_IMAGE_TMDB || 'https://image.tmdb.org').replace(/\/$/, '')}/t/p/original${featured.details.backdrop_path}`
         : '/background.png';
 
-    const featuredYear = featured?.details?.release_date
+    const parsedFeaturedYear = featured?.details?.release_date
         ? new Date(featured.details.release_date).getFullYear()
         : null;
+    const featuredYear =
+        parsedFeaturedYear != null && Number.isFinite(parsedFeaturedYear)
+            ? parsedFeaturedYear
+            : null;
 
-    const featuredRating = featured?.details?.vote_average
-        ? featured.details.vote_average.toFixed(1)
-        : null;
+    const featuredRating =
+        typeof featured?.details?.vote_average === 'number' && Number.isFinite(featured.details.vote_average)
+            ? featured.details.vote_average.toFixed(1)
+            : null;
 
     const featuredHref = featured?.mediaType === 'movie'
         ? `/detail/${featured.tmdb_id}`
