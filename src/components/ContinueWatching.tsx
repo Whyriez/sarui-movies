@@ -31,7 +31,7 @@ export default function ContinueWatching() {
     };
   }, []);
 
-  if (!mounted || items.length === 0) return null;
+  if (!mounted || !user || items.length === 0) return null;
 
   const recentItems = items.slice(0, 5);
 

@@ -8,8 +8,10 @@ import Image from 'next/image';
 import { Seasons } from '@/interface/Tv';
 import { getOverviewText } from '@/lib/tmdb-policy';
 import { getWatchItem, WATCH_HISTORY_EVENT, type WatchHistoryItem } from '@/lib/watchHistory';
+import { useAuth } from '@/components/AuthProvider';
 
 const DetailTv = ({ tvDetails, seasons, trailerKey }: { tvDetails: TvDetails; seasons: Seasons[]; trailerKey: string | null }) => {
+    const { user } = useAuth();
     const { id: tmdbId } = useParams();
     const [modalContentType, setModalContentType] = useState<'play' | 'trailer' | null>(null);
     const [isModalOpen, setIsModalOpen] = useState(false);
@@ -136,7 +138,7 @@ const DetailTv = ({ tvDetails, seasons, trailerKey }: { tvDetails: TvDetails; se
 
                         {/* Action Buttons */}
                         <div className="mt-6 flex flex-wrap items-center justify-center md:justify-start gap-3 w-full">
-                            {historyItem?.season && (
+                            {user && historyItem?.season && (
                                 <Link
                                     href={`/detail/tv/season/${tmdbIdString}/${historyItem.season}`}
                                     className="bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs sm:text-sm px-5 py-3 rounded-xl transition-all flex items-center gap-2 shadow-lg shadow-rose-600/20 hover:scale-[1.02]"

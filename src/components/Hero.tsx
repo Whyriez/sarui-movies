@@ -8,10 +8,12 @@ import Skeleton from "./ui/Skeleton";
 import Image from "next/image";
 import Link from "next/link";
 import ContinueWatching from "./ContinueWatching";
+import { useAuth } from "./AuthProvider";
 
 const PAGE_RANGE = 1;
 
 function Hero() {
+    const { user } = useAuth();
     const [currentPage, setCurrentPage] = useState(1);
     const [movies, setMovies] = useState<Media[]>([]);
     const [totalPages, setTotalPages] = useState(1);
@@ -139,7 +141,7 @@ function Hero() {
                         </p>
 
                         <div className="flex items-center gap-3 pt-2">
-                            {featured && (
+                            {user && featured && (
                                 <Link
                                     href={featuredHref}
                                     className="bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-white dark:hover:bg-zinc-200 dark:text-black font-bold text-xs sm:text-sm px-6 py-2.5 rounded-xl transition-all flex items-center gap-2 shadow-xl hover:scale-105"

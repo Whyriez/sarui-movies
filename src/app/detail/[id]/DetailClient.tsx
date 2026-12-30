@@ -6,8 +6,10 @@ import { useState } from 'react';
 import Poster from '@/components/ui/Poster';
 import Image from 'next/image';
 import { getOverviewText } from '@/lib/tmdb-policy';
+import { useAuth } from '@/components/AuthProvider';
 
 const Detail = ({ movieDetails, trailerKey }: { movieDetails: MovieDetails; trailerKey: string | null }) => {
+    const { user } = useAuth();
     const { id: tmdbId } = useParams();
     const [modalContentType, setModalContentType] = useState<'play' | 'trailer' | null>(null);
     const [isModalOpen, setIsModalOpen] = useState(false);
@@ -123,15 +125,17 @@ const Detail = ({ movieDetails, trailerKey }: { movieDetails: MovieDetails; trai
 
                         {/* Action Buttons */}
                         <div className="mt-6 flex flex-wrap items-center justify-center md:justify-start gap-3 w-full">
-                            <button
-                                className="bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs sm:text-sm px-7 py-3 rounded-xl shadow-xl shadow-rose-600/30 hover:scale-105 transition-all flex items-center gap-2"
-                                onClick={() => handleShowModal('play')}
-                            >
-                                <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
-                                    <path d="M8 5v14l11-7z" />
-                                </svg>
-                                <span>Play Movie</span>
-                            </button>
+                            {user && (
+                                <button
+                                    className="bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs sm:text-sm px-7 py-3 rounded-xl shadow-xl shadow-rose-600/30 hover:scale-105 transition-all flex items-center gap-2"
+                                    onClick={() => handleShowModal('play')}
+                                >
+                                    <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
+                                        <path d="M8 5v14l11-7z" />
+                                    </svg>
+                                    <span>Play Movie</span>
+                                </button>
+                            )}
                             <button
                                 className="bg-white hover:bg-zinc-100 text-zinc-800 dark:bg-zinc-900 dark:hover:bg-zinc-800 dark:text-white font-semibold text-xs sm:text-sm px-5 py-3 rounded-xl border border-zinc-300 dark:border-zinc-800 hover:border-zinc-400 dark:hover:border-zinc-700 transition-all flex items-center gap-2 shadow-sm"
                                 onClick={() => handleShowModal('trailer')}

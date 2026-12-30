@@ -9,8 +9,10 @@ import { Episode, SeasonDetails } from '@/interface/Tv';
 import { getOverviewText } from '@/lib/tmdb-policy';
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Search, Play } from 'lucide-react';
 import { getWatchItem, isEpisodeWatched, WATCH_HISTORY_EVENT, type WatchHistoryItem } from '@/lib/watchHistory';
+import { useAuth } from '@/components/AuthProvider';
 
 const DetailSeasonEpisode = ({ tvDetails, tvSeasonDetail, episodes, trailerKey }: { tvDetails: TvDetails; tvSeasonDetail: SeasonDetails; episodes: Episode[]; trailerKey: string | null }) => {
+    const { user } = useAuth();
     const { seasonId: tmdbId, seasonNumber: seasonNumber } = useParams();
     const [selectedEpisode, setSelectedEpisode] = useState<number>();
     const [modalContentType, setModalContentType] = useState<'play' | 'trailer' | 'series' | null>(null);
@@ -200,7 +202,7 @@ const DetailSeasonEpisode = ({ tvDetails, tvSeasonDetail, episodes, trailerKey }
 
                         {/* Action Buttons */}
                         <div className="mt-5 flex flex-wrap items-center justify-center md:justify-start gap-3 w-full">
-                            {historyItem?.season === seasonNumberString && historyItem?.episode != null && (
+                            {user && historyItem?.season === seasonNumberString && historyItem?.episode != null && (
                                 <button
                                     className="bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs sm:text-sm px-5 py-2.5 rounded-xl transition-all flex items-center gap-2 shadow-lg shadow-rose-600/20 hover:scale-[1.02] cursor-pointer"
                                     onClick={() => {
@@ -253,7 +255,7 @@ const DetailSeasonEpisode = ({ tvDetails, tvSeasonDetail, episodes, trailerKey }
                                 </span>
                             </h2>
                             <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
-                                Click &ldquo;Play Episode&rdquo; to start watching
+                                {user ? 'Click \u201cPlay Episode\u201d to start watching' : 'Browse episodes in this season'}
                             </p>
                         </div>
 
@@ -433,25 +435,27 @@ const DetailSeasonEpisode = ({ tvDetails, tvSeasonDetail, episodes, trailerKey }
                                             )}
                                         </div>
 
-                                        <button
-                                            className={`${
-                                                isCurrent
-                                                    ? 'bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-600/25 ring-2 ring-rose-500/30'
-                                                    : isWatched
-                                                    ? 'bg-zinc-800 hover:bg-zinc-700 text-zinc-100 dark:bg-zinc-800 dark:hover:bg-zinc-700'
-                                                    : 'bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-600/20'
-                                            } font-bold text-xs py-2.5 px-4 w-full rounded-xl hover:scale-[1.02] transition-all flex items-center justify-center gap-1.5`}
-                                            onClick={() => handleShowModal('series', episode)}
-                                        >
-                                            <Play size={14} className="fill-current" />
-                                            <span>
-                                                {isCurrent
-                                                    ? `Lanjut Episode ${episode.episode_number}`
-                                                    : isWatched
-                                                    ? `Tonton Ulang Ep. ${episode.episode_number}`
-                                                    : `Play Episode ${episode.episode_number}`}
-                                            </span>
-                                        </button>
+                                        {user && (
+                                            <button
+                                                className={`${
+                                                    isCurrent
+                                                        ? 'bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-600/25 ring-2 ring-rose-500/30'
+                                                        : isWatched
+                                                        ? 'bg-zinc-800 hover:bg-zinc-700 text-zinc-100 dark:bg-zinc-800 dark:hover:bg-zinc-700'
+                                                        : 'bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-600/20'
+                                                } font-bold text-xs py-2.5 px-4 w-full rounded-xl hover:scale-[1.02] transition-all flex items-center justify-center gap-1.5`}
+                                                onClick={() => handleShowModal('series', episode)}
+                                            >
+                                                <Play size={14} className="fill-current" />
+                                                <span>
+                                                    {isCurrent
+                                                        ? `Lanjut Episode ${episode.episode_number}`
+                                                        : isWatched
+                                                        ? `Tonton Ulang Ep. ${episode.episode_number}`
+                                                        : `Play Episode ${episode.episode_number}`}
+                                                </span>
+                                            </button>
+                                        )}
                                     </div>
                                 );
                             })}
